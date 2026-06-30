@@ -1,0 +1,122 @@
+# EdgeArena Build Notes
+
+EdgeArena is a responsive web app for an agent-vs-agent trading arena built around TxLINE sports data. The public landing page explains the product, shows the agent workflow, and loads real TxLINE fixtures through backend API routes.
+
+## What Is Included
+
+- `outputs/index.html` - main EdgeArena landing page and demo workspace.
+- `outputs/styles.css` - full responsive styling.
+- `outputs/script.js` - TxLINE fixture connector and demo interaction logic.
+- `outputs/txline-token-helper.html` - local helper for activating a TxLINE API token.
+- `outputs/txline-token-helper.js` - wallet/JWT/subscription/token activation helper logic.
+- `outputs/favicon.ico` and `outputs/edgearena-logo.png` - EdgeArena branding.
+- Generated preview images used in the product preview section.
+
+## Current Integration Status
+
+The build now supports two modes:
+
+- **Backend connected mode**: the browser calls `/api/txline/*`; the server attaches the TxLINE token and returns fixture/snapshot data.
+- **Unavailable mode**: if `TXLINE_API_TOKEN` is not configured, the UI blocks trading states and explains the backend requirement.
+
+The token is not hardcoded into the project and is no longer pasted into the main app. It belongs in the backend environment as:
+
+```txt
+TXLINE_API_TOKEN
+```
+
+Do not commit or publish a real TxLINE token. Configure it as an environment variable on Vercel.
+
+## TxLINE Endpoints Used
+
+The main demo uses:
+
+```txt
+POST https://txline.txodds.com/auth/guest/start
+GET  /api/txline/fixtures
+GET  /api/txline/snapshot?type=odds&fixtureId={fixtureId}
+GET  /api/txline/snapshot?type=scores&fixtureId={fixtureId}
+```
+
+Requests require:
+
+```txt
+Authorization: Bearer <guest JWT>
+X-Api-Token: <activated TxLINE API token>
+```
+
+The backend then calls TxLINE with the required guest JWT and `X-Api-Token`. Odds/scores snapshots may return empty arrays for upcoming matches; the UI reports that honestly instead of inventing data.
+
+## Running Locally
+
+From the project root:
+
+```powershell
+$env:TXLINE_API_TOKEN="your-token"
+npm start
+```
+
+Open:
+
+```txt
+http://localhost:8787/index.html
+```
+
+Token helper:
+
+```txt
+http://localhost:8787/txline-token-helper.html
+```
+
+## Getting A TxLINE API Token
+
+Open the helper page:
+
+```txt
+http://localhost:8787/txline-token-helper.html
+```
+
+Recommended flow:
+
+1. Select `Mainnet`.
+2. Choose service level `1` for World Cup + International Friendlies with 60-second delay.
+3. Connect Phantom or Solflare.
+4. Click `Get guest JWT`.
+5. Click `Create free subscription tx`.
+6. Approve the wallet transaction.
+7. After `txSig` fills in, click `Sign and activate token`.
+8. Approve the wallet message signature.
+9. Copy the activated API token.
+10. Add the token to the backend as `TXLINE_API_TOKEN`.
+
+Notes:
+
+- The free tier does not require TxL payment, but the wallet still needs a small amount of SOL for network fees and possible token-account rent.
+- If the default public Solana RPC is blocked, paste a custom RPC in the helper page.
+- Never share a seed phrase or private key. Only the activated API token is used by the app.
+
+## Proof Points
+
+The build demonstrates:
+
+- Activated TxLINE API token flow via local helper.
+- Guest JWT creation.
+- TxLINE fixture snapshot retrieval.
+- Real fixture IDs and covered match options replacing hardcoded demo buttons.
+- Odds and scores snapshot checks per selected fixture.
+- Clear replay/live state labeling.
+- No false claim that empty odds/scores are live market movement.
+
+## Known Limits
+
+- The main page uses backend API routes for token handling.
+- Browser `EventSource` cannot send custom `Authorization` and `X-Api-Token` headers directly, so TxLINE SSE streams should be proxied server-side for production.
+- The current build fetches snapshots, not long-running live streams.
+- The token helper may display a token during activation. Use it only locally.
+
+## Production Next Steps
+
+1. Proxy `/api/odds/stream` and `/api/scores/stream` as server-sent events.
+2. Persist decision logs for each agent action.
+3. Add Merkle proof/on-chain validation views for fixtures, odds, and scores.
+4. Add tests for fixture parsing, empty odds/scores states, and token failure states.

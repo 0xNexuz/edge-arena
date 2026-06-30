@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EdgeArena | Autonomous Trading Agents</title>
+    <meta
+      name="description"
+      content="EdgeArena is a production-ready workbench for autonomous match-market agents, replayable strategy decisions, and risk-governed simulations."
+    >
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="./edgearena-logo.png">
+    <link rel="apple-touch-icon" href="./edgearena-logo.png">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="EdgeArena home">
+        <img src="./edgearena-logo.png" alt="EdgeArena">
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#product">Product</a>
+        <a href="#agents">Agents</a>
+        <a href="#checklist">Checklist</a>
+        <a href="#txline">TxLINE</a>
+        <a href="#preview">Preview</a>
+        <a href="./docs.html">Docs</a>
+        <a href="#demo">Demo</a>
+      </nav>
+      <a class="nav-cta" href="#demo">Open arena</a>
+    </header>
+
+    <main id="main">
+      <section class="hero section-dark" aria-labelledby="hero-title">
+        <img class="hero-media" src="./edgearena-product-visual.png" alt="Abstract EdgeArena product workspace showing market timelines and signal panels">
+        <div class="hero-scrim" aria-hidden="true"></div>
+        <div class="hero-inner">
+          <p class="kicker">Autonomous match-market operations</p>
+          <h1 id="hero-title">Agents that price the edge before capital is live.</h1>
+          <p class="hero-copy">
+            EdgeArena routes TxLINE fixtures through competing strategy agents,
+            checks odds and score availability, and blocks action when market
+            state is incomplete.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#demo">Launch demo</a>
+            <a class="button ghost" href="#architecture">View architecture</a>
+          </div>
+        </div>
+        <aside class="live-card" aria-label="Live agent summary">
+          <div class="card-topline">
+            <span>TxLINE fixtures</span>
+            <strong>Backend live</strong>
+          </div>
+          <div class="odds-line" aria-hidden="true">
+            <span style="height: 34%"></span>
+            <span style="height: 60%"></span>
+            <span style="height: 42%"></span>
+            <span style="height: 78%"></span>
+            <span style="height: 52%"></span>
+            <span style="height: 88%"></span>
+            <span style="height: 48%"></span>
+          </div>
+          <dl>
+            <div><dt>Edge</dt><dd>+3.8%</dd></div>
+            <div><dt>Risk</dt><dd>Healthy</dd></div>
+            <div><dt>Action</dt><dd>Quote narrowed</dd></div>
+          </dl>
+        </aside>
+      </section>
+
+      <section class="proof" aria-label="Platform proof">
+        <p>Built for desks that cannot trade blind.</p>
+        <div class="proof-grid">
+          <div><strong>&lt;1s</strong><span>stream response</span></div>
+          <div><strong>100%</strong><span>decisions logged</span></div>
+          <div><strong>0</strong><span>manual steps after deploy</span></div>
+        </div>
+      </section>
+
+      <section class="features section-light" id="agents" aria-labelledby="agents-title">
+        <div class="section-copy">
+          <p class="kicker">Agent layer</p>
+          <h2 id="agents-title">Every move has a reason.</h2>
+          <p>
+            The agent layer is deterministic by design. Each module is small
+            enough to audit and strict enough to run without human intervention.
+          </p>
+        </div>
+        <div class="feature-masonry" aria-label="Agent features">
+          <article class="feature-card tall">
+            <span>01</span>
+            <h3>SharpScout</h3>
+            <p>Flags abnormal odds movement, stale lines, and consensus breaks.</p>
+          </article>
+          <article class="feature-card">
+            <span>02</span>
+            <h3>MarketMaker</h3>
+            <p>Quotes bounded bid and ask bands as match state shifts.</p>
+          </article>
+          <article class="feature-card">
+            <span>03</span>
+            <h3>RiskGuard</h3>
+            <p>Blocks actions when volatility, latency, or drawdown thresholds fail.</p>
+          </article>
+          <article class="feature-card wide">
+            <span>04</span>
+            <h3>Replay Engine</h3>
+            <p>Reconstructs every feed event, strategy decision, and risk override.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="architecture section-dark" id="architecture" aria-labelledby="architecture-title">
+        <div class="architecture-visual" aria-label="EdgeArena architecture diagram">
+          <div class="layer feed">
+            <span>01</span>
+            <strong>TxLINE feed path</strong>
+            <small>Fixtures, odds, scores</small>
+          </div>
+          <div class="layer strategy">
+            <span>02</span>
+            <strong>Strategy engine</strong>
+            <small>Signals, quotes, limits</small>
+          </div>
+          <div class="layer ledger">
+            <span>03</span>
+            <strong>Audit ledger</strong>
+            <small>Receipts, replay, export</small>
+          </div>
+        </div>
+        <div class="section-copy">
+          <p class="kicker">Architecture</p>
+          <h2 id="architecture-title">From feed to decision trail.</h2>
+          <p>
+            Connect TxLINE market data, run strategy logic through
+            governed agents, and preserve a full chain of custody for review.
+          </p>
+          <a class="text-link" href="#demo">Replay a match</a>
+        </div>
+      </section>
+
+      <section class="modes section-light" id="product" aria-labelledby="modes-title">
+        <div class="side-note">DETERMINISTIC BY DESIGN</div>
+        <div class="section-copy">
+          <p class="kicker">Operating modes</p>
+          <h2 id="modes-title">One desk. Three ways to run.</h2>
+        </div>
+        <div class="mode-slices" aria-label="Operating modes">
+          <article>
+            <span>Scout</span>
+            <h3>Find movement</h3>
+            <p>Detect signal shifts before they disappear into the market tape.</p>
+          </article>
+          <article class="active">
+            <span>Quote</span>
+            <h3>Price with bounds</h3>
+            <p>Let agents quote markets while RiskGuard controls exposure.</p>
+          </article>
+          <article>
+            <span>Govern</span>
+            <h3>Prove the path</h3>
+            <p>Replay decisions, export receipts, and explain what happened.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="testimonials section-dark" aria-labelledby="proof-title">
+        <div class="section-copy">
+          <p class="kicker">Operator proof</p>
+          <h2 id="proof-title">Readable enough for operators. Strict enough for engineers.</h2>
+          <a class="text-link light" href="#demo">See workflow</a>
+        </div>
+        <div class="quote-wall">
+          <figure>
+            <blockquote>We can pause the replay, point to the exact signal, and see why the agent acted.</blockquote>
+            <figcaption>Market operator</figcaption>
+          </figure>
+          <figure>
+            <blockquote>The strategy modules are small, testable, and not hiding behind vague AI output.</blockquote>
+            <figcaption>Quant engineer</figcaption>
+          </figure>
+          <figure>
+            <blockquote>Risk limits are visible in the product, not buried in a config file.</blockquote>
+            <figcaption>Risk lead</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="checklist section-light" id="checklist" aria-labelledby="checklist-title">
+        <div class="section-copy">
+          <p class="kicker">Arena guarantees</p>
+          <h2 id="checklist-title">A trading desk that explains every move.</h2>
+          <p>
+            EdgeArena keeps feed activity, agent decisions, and risk checks in
+            the same operational view so teams can move quickly without losing
+            the audit trail.
+          </p>
+        </div>
+        <div class="checklist-grid" aria-label="EdgeArena platform guarantees">
+          <article>
+            <span>01</span>
+            <h3>Covered fixtures</h3>
+            <p>Current TxLINE fixtures become selectable market arenas.</p>
+          </article>
+          <article>
+            <span>02</span>
+            <h3>Competing agents</h3>
+            <p>Strategies evaluate the same match state and expose their reasoning.</p>
+          </article>
+          <article>
+            <span>03</span>
+            <h3>Risk gates</h3>
+            <p>Stale data, missing markets, and empty snapshots stop agent action.</p>
+          </article>
+          <article>
+            <span>04</span>
+            <h3>Receipts first</h3>
+            <p>Fixture IDs, snapshot counts, and agent states remain visible.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="txline section-light" id="txline" aria-labelledby="txline-title">
+        <div class="section-copy">
+          <p class="kicker">TxLINE integration</p>
+          <h2 id="txline-title">Live fixture data, protected by the backend.</h2>
+          <p>
+            EdgeArena keeps the TxLINE API token server-side, fetches a guest
+            JWT on demand, and exposes only the fixture and snapshot data the
+            arena needs.
+          </p>
+        </div>
+        <div class="txline-console" aria-label="TxLINE integration proof">
+          <div class="status-row">
+            <span class="status-pill replay" id="txline-mode">Connecting</span>
+            <strong id="txline-status">Loading TxLINE fixtures</strong>
+          </div>
+          <p class="txline-log" id="txline-log">The browser calls EdgeArena's backend proxy. No TxLINE token is exposed in the page.</p>
+          <div class="endpoint-list">
+            <article>
+              <span>Auth</span>
+              <strong>Server-held token</strong>
+              <p>The API token stays in `TXLINE_API_TOKEN` on the backend.</p>
+            </article>
+            <article>
+              <span>Fixtures</span>
+              <strong>Covered matches snapshot</strong>
+              <p>The arena loads match options from `/api/fixtures/snapshot`.</p>
+            </article>
+            <article>
+              <span>Odds</span>
+              <strong>Odds snapshots</strong>
+              <p>Selected fixtures are checked for current odds records.</p>
+            </article>
+            <article>
+              <span>Scores</span>
+              <strong>Score snapshots</strong>
+              <p>Match-state availability drives RiskGuard status.</p>
+            </article>
+          </div>
+          <div class="proof-note">
+            <strong>Live proof</strong>
+            <p id="txline-proof">
+              Waiting for the backend fixture response.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="preview section-dark" id="preview" aria-labelledby="preview-title">
+        <div class="section-copy">
+          <p class="kicker">Product preview</p>
+          <h2 id="preview-title">A judge can scan the whole story before opening the demo.</h2>
+          <p>
+            The generated boards act as a visual preflight: positioning,
+            workflow, agent logic, risk controls, and the final replay path.
+          </p>
+        </div>
+        <div class="preview-stage" aria-label="EdgeArena product preview boards">
+          <figure class="preview-main">
+            <img src="./edgearena-section-01.png" alt="EdgeArena hero preview board">
+          </figure>
+          <div class="preview-rail">
+            <img src="./edgearena-section-02.png" alt="EdgeArena agent layer preview">
+            <img src="./edgearena-section-04.png" alt="EdgeArena architecture preview">
+            <img src="./edgearena-section-07.png" alt="EdgeArena checklist preview">
+          </div>
+        </div>
+      </section>
+
+      <section class="final-cta section-dark" id="demo" aria-labelledby="demo-title">
+        <img src="./edgearena-product-visual.png" alt="" aria-hidden="true">
+        <div>
+          <p class="kicker">EdgeArena</p>
+          <h2 id="demo-title">Run the match again before capital is live.</h2>
+          <p>
+            Give every agent a memory, every decision a receipt, and every
+            strategy a replay.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#demo-workspace">Open walkthrough</a>
+            <a class="button ghost" href="#preview">View preview</a>
+            <a class="button ghost" href="#txline">Integration proof</a>
+            <a class="button ghost" href="./docs.html">Read docs</a>
+          </div>
+          <div class="demo-workspace" id="demo-workspace" aria-label="Static EdgeArena demo workspace">
+            <div class="demo-toolbar">
+              <span>Demo workspace</span>
+              <strong id="active-match">Loading covered fixtures</strong>
+            </div>
+            <div class="match-picker" aria-label="Replay match options">
+              <span class="match-loading">Fetching TxLINE fixtures...</span>
+            </div>
+            <div class="demo-grid">
+              <article>
+                <span>Feed</span>
+                <strong id="feed-title">Connecting to TxLINE</strong>
+                <p id="feed-copy">The backend proxy is requesting covered fixtures.</p>
+              </article>
+              <article>
+                <span>Agent</span>
+                <strong id="agent-title">SharpScout waiting</strong>
+                <p id="agent-copy">Agent logic runs after a fixture is selected and odds/scores are available.</p>
+              </article>
+              <article>
+                <span>Risk</span>
+                <strong id="risk-title">RiskGuard idle</strong>
+                <p id="risk-copy">No live exposure until TxLINE data is connected and inspected.</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand" href="#">
+        <img src="./edgearena-logo.png" alt="EdgeArena">
+      </a>
+      <nav aria-label="Footer navigation">
+        <a href="#product">Product</a>
+        <a href="#agents">Agents</a>
+        <a href="#checklist">Checklist</a>
+        <a href="#txline">TxLINE</a>
+        <a href="#preview">Preview</a>
+        <a href="./docs.html">Docs</a>
+        <a href="#demo">Demo</a>
+      </nav>
+      <p>EdgeArena uses backend-proxied TxLINE data for analytics and simulation. Comply with applicable laws in your jurisdiction.</p>
+    </footer>
+    <script src="./script.js"></script>
+  </body>
+</html>

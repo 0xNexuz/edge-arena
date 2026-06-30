@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EdgeArena | TxLINE Token Helper</title>
+    <meta name="description" content="Local helper for activating a TxLINE API token with a Solana wallet.">
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body class="helper-page">
+    <main class="token-helper" id="main">
+      <section class="helper-hero section-dark">
+        <a class="brand" href="./index.html" aria-label="Back to EdgeArena">
+          <img src="./edgearena-logo.png" alt="EdgeArena">
+        </a>
+        <div>
+          <p class="kicker">TxLINE access</p>
+          <h1>Token helper.</h1>
+          <p>
+            This local page helps you fetch a guest JWT, connect Phantom or
+            Solflare, sign the TxLINE activation message, and call the token
+            activation endpoint.
+          </p>
+        </div>
+      </section>
+
+      <section class="helper-panel section-light" aria-labelledby="helper-title">
+        <div class="section-copy">
+          <p class="kicker">Activation flow</p>
+          <h2 id="helper-title">Use this after your free-tier subscription transaction exists.</h2>
+          <p>
+            TxLINE still requires an on-chain subscription transaction. The free
+            World Cup tier costs no TxL, but the wallet must submit the
+            subscription and produce a transaction signature.
+          </p>
+        </div>
+
+        <div class="helper-card" aria-label="TxLINE activation helper">
+          <label>
+            Network
+            <select id="network">
+              <option value="mainnet">Mainnet - txline.txodds.com</option>
+              <option value="devnet">Devnet - txline-dev.txodds.com</option>
+            </select>
+          </label>
+
+          <label>
+            Custom Solana RPC
+            <input id="custom-rpc" type="url" autocomplete="off" placeholder="Optional, e.g. your Helius/QuickNode/Triton RPC URL">
+          </label>
+
+          <label>
+            Free-tier service level
+            <select id="service-level">
+              <option value="1">1 - World Cup + International Friendlies, 60s delay</option>
+              <option value="12">12 - World Cup + International Friendlies, realtime mainnet</option>
+            </select>
+          </label>
+
+          <div class="helper-actions">
+            <button class="button primary" type="button" id="connect-wallet">Connect wallet</button>
+            <button class="button secondary" type="button" id="get-jwt">Get guest JWT</button>
+            <button class="button secondary" type="button" id="subscribe-free">Create free subscription tx</button>
+          </div>
+
+          <div class="status-stack">
+            <p><strong>Wallet:</strong> <span id="wallet-status">Not connected</span></p>
+            <p><strong>Guest JWT:</strong> <span id="jwt-status">Not fetched</span></p>
+          </div>
+
+          <label>
+            Subscription transaction signature
+            <input id="tx-sig" type="text" autocomplete="off" placeholder="Paste txSig from the free-tier subscription transaction">
+          </label>
+
+          <label>
+            Selected leagues
+            <input id="leagues" type="text" value="" placeholder="Leave empty for World Cup + International Friendlies bundle">
+          </label>
+
+          <div class="helper-actions">
+            <button class="button primary" type="button" id="activate-token">Sign and activate token</button>
+          </div>
+
+          <label>
+            Activated API token
+            <textarea id="api-token" readonly placeholder="The activated X-Api-Token will appear here."></textarea>
+          </label>
+
+          <p class="helper-note" id="helper-log">
+            Start by connecting your wallet and fetching a guest JWT.
+          </p>
+        </div>
+      </section>
+
+      <section class="helper-panel section-dark" aria-labelledby="txsig-title">
+        <div class="section-copy">
+          <p class="kicker">Missing txSig?</p>
+          <h2 id="txsig-title">This is the part TxLINE does not expose as a simple dashboard button.</h2>
+          <p>
+            To create the subscription transaction, follow TxLINE's World Cup
+            free-tier guide. Choose service level 1 for delayed data or 12 for
+            realtime mainnet data, duration 4 weeks, selected leagues empty.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="https://txline-docs.txodds.com/documentation/worldcup" target="_blank" rel="noreferrer">Open World Cup guide</a>
+            <a class="button ghost" href="https://txline-docs.txodds.com/documentation/quickstart" target="_blank" rel="noreferrer">Open quickstart</a>
+          </div>
+        </div>
+        <div class="helper-code">
+          <pre><code>SERVICE_LEVEL_ID = 1   // delayed World Cup + Int Friendlies
+SERVICE_LEVEL_ID = 12  // realtime mainnet World Cup + Int Friendlies
+DURATION_WEEKS = 4
+SELECTED_LEAGUES = []  // standard free bundle
+
+Activation message:
+txSig:selectedLeagues:guestJwt
+
+For the free bundle:
+txSig::guestJwt</code></pre>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./txline-token-helper.js"></script>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "public": true,
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/outputs/index.html"
+    },
+    {
+      "source": "/docs",
+      "destination": "/outputs/docs.html"
+    },
+    {
+      "source": "/token-helper",
+      "destination": "/outputs/txline-token-helper.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ]
+}
