@@ -78,6 +78,7 @@ function staticPath(urlPath) {
   if (urlPath === "/") return path.join(outputs, "index.html");
   if (urlPath === "/docs") return path.join(outputs, "docs.html");
   if (urlPath === "/token-helper") return path.join(outputs, "txline-token-helper.html");
+  if (urlPath.startsWith("/outputs/")) return path.join(root, urlPath.replace(/^\/+/, ""));
   return path.join(outputs, urlPath.replace(/^\/+/, ""));
 }
 
