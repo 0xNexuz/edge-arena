@@ -43,6 +43,10 @@
             <p>When a fixture is selected, the app checks odds and score snapshots through <code>/api/txline/snapshot</code>. Empty snapshots are shown honestly.</p>
           </article>
           <article>
+            <h3>Backend agent receipt</h3>
+            <p>The selected fixture is sent to <code>/api/txline/agent</code>, where SharpScout, MarketMaker, and RiskGuard return a deterministic action and receipt ID.</p>
+          </article>
+          <article>
             <h3>No frontend token entry</h3>
             <p>The main app does not ask users to paste a TxLINE token. Credentials belong in backend environment variables.</p>
           </article>

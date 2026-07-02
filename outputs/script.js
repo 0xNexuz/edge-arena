@@ -88,29 +88,35 @@ async function selectFixture(fixture, button) {
     feedCopy.textContent = `${fixture.Competition} | ${formatDate(fixture.StartTime)} | fixtureId ${fixture.FixtureId}`;
   }
   if (agentTitle) agentTitle.textContent = "Checking market state";
-  if (agentCopy) agentCopy.textContent = "Fetching odds and score snapshots through the backend proxy.";
+  if (agentCopy) agentCopy.textContent = "Running SharpScout, MarketMaker, and RiskGuard on the backend.";
   if (riskTitle) riskTitle.textContent = "RiskGuard pending";
-  if (riskCopy) riskCopy.textContent = "Waiting for snapshot availability.";
+  if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
 
-  const [odds, scores] = await Promise.all([
-    apiGet(`/api/txline/snapshot?type=odds&fixtureId=${fixture.FixtureId}`).catch(() => []),
-    apiGet(`/api/txline/snapshot?type=scores&fixtureId=${fixture.FixtureId}`).catch(() => []),
-  ]);
-
-  const oddsCount = Array.isArray(odds) ? odds.length : 0;
-  const scoreCount = Array.isArray(scores) ? scores.length : 0;
-
-  if (agentTitle) agentTitle.textContent = oddsCount ? "Odds snapshot received" : "No odds snapshot yet";
-  if (agentCopy) {
-    agentCopy.textContent = oddsCount
-      ? `${oddsCount} odds records available for agent analysis.`
-      : "TxLINE returned this fixture, but no odds snapshot is available yet.";
+  let receipt;
+  try {
+    receipt = await apiGet(`/api/txline/agent?fixtureId=${fixture.FixtureId}`);
+  } catch (error) {
+    if (agentTitle) agentTitle.textContent = "Agent run failed";
+    if (agentCopy) agentCopy.textContent = error.message;
+    if (riskTitle) riskTitle.textContent = "RiskGuard blocked";
+    if (riskCopy) riskCopy.textContent = "No agent action is allowed without a backend decision receipt.";
+    return;
   }
-  if (riskTitle) riskTitle.textContent = scoreCount ? "Scores snapshot received" : "No scores snapshot yet";
+  const oddsCount = receipt.feed?.oddsCount || 0;
+  const scoreCount = receipt.feed?.scoreCount || 0;
+  const action = receipt.decision?.action || "UNKNOWN";
+
+  if (feedTitle) feedTitle.textContent = `${receipt.feed?.state || "FIXTURE"} feed`;
+  if (feedCopy) {
+    feedCopy.textContent = `${receipt.fixture.competition} | odds ${oddsCount} | scores ${scoreCount} | receipt ${receipt.decision.receiptId}`;
+  }
+  if (agentTitle) agentTitle.textContent = action === "QUOTE_READY" ? "Quote-ready agents" : "Agents waiting";
+  if (agentCopy) {
+    agentCopy.textContent = `${receipt.agents.sharpScout} ${receipt.agents.marketMaker}`;
+  }
+  if (riskTitle) riskTitle.textContent = receipt.decision.allowed ? "RiskGuard allowed" : "RiskGuard blocked";
   if (riskCopy) {
-    riskCopy.textContent = scoreCount
-      ? `${scoreCount} score records available for match-state checks.`
-      : "RiskGuard blocks action until odds or score data is present.";
+    riskCopy.textContent = `${receipt.agents.riskGuard} Action: ${action}.`;
   }
 }
 

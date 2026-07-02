@@ -36,6 +36,7 @@ POST https://txline.txodds.com/auth/guest/start
 GET  /api/txline/fixtures
 GET  /api/txline/snapshot?type=odds&fixtureId={fixtureId}
 GET  /api/txline/snapshot?type=scores&fixtureId={fixtureId}
+GET  /api/txline/agent?fixtureId={fixtureId}
 ```
 
 Requests require:
@@ -46,6 +47,13 @@ X-Api-Token: <activated TxLINE API token>
 ```
 
 The backend then calls TxLINE with the required guest JWT and `X-Api-Token`. Odds/scores snapshots may return empty arrays for upcoming matches; the UI reports that honestly instead of inventing data.
+
+The agent endpoint runs deterministic backend logic:
+
+- `SharpScout` checks odds snapshot availability.
+- `MarketMaker` refuses to quote without odds records.
+- `RiskGuard` blocks action when odds, scores, or kickoff readiness are insufficient.
+- The response includes a decision action and receipt ID.
 
 ## Running Locally
 

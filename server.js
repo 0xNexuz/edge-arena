@@ -47,6 +47,111 @@ async function txline(pathname) {
   return json(response.status, response.ok ? { data } : { error: data });
 }
 
+function normalizeArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function fixtureName(fixture) {
+  return `${fixture.Participant1} vs ${fixture.Participant2}`;
+}
+
+function latestTimestamp(records) {
+  return records.reduce((latest, item) => {
+    const ts = Number(item.Ts || item.ts || 0);
+    return ts > latest ? ts : latest;
+  }, 0);
+}
+
+function analyzeFixture(fixture, odds, scores) {
+  const now = Date.now();
+  const startTime = Number(fixture.StartTime || 0);
+  const minutesToKickoff = startTime ? Math.round((startTime - now) / 60000) : null;
+  const oddsCount = odds.length;
+  const scoreCount = scores.length;
+  const riskReasons = [];
+
+  if (!oddsCount) riskReasons.push("No odds snapshot available for selected fixture.");
+  if (!scoreCount) riskReasons.push("No score snapshot available for selected fixture.");
+  if (minutesToKickoff !== null && minutesToKickoff > 180) {
+    riskReasons.push("Fixture is more than three hours from kickoff.");
+  }
+
+  const action = riskReasons.length ? "WAIT_FOR_DATA" : "QUOTE_READY";
+
+  return {
+    fixture: {
+      fixtureId: fixture.FixtureId,
+      competition: fixture.Competition,
+      name: fixtureName(fixture),
+      startTime: fixture.StartTime,
+      minutesToKickoff,
+    },
+    feed: {
+      oddsCount,
+      scoreCount,
+      latestOddsTs: latestTimestamp(odds),
+      latestScoresTs: latestTimestamp(scores),
+      state: oddsCount || scoreCount ? "SNAPSHOT_AVAILABLE" : "FIXTURE_ONLY",
+    },
+    agents: {
+      sharpScout: oddsCount
+        ? `Scanned ${oddsCount} odds records for stale or moving markets.`
+        : "No odds records to scan yet; watching fixture coverage.",
+      marketMaker: oddsCount
+        ? "MarketMaker can compute bounded quote bands from available odds."
+        : "MarketMaker refuses to quote without odds snapshots.",
+      riskGuard: riskReasons.length
+        ? `Blocked: ${riskReasons.join(" ")}`
+        : "Allowed: market and score snapshots are available.",
+    },
+    decision: {
+      action,
+      allowed: action === "QUOTE_READY",
+      reasons: riskReasons.length ? riskReasons : ["Required snapshots are available."],
+      receiptId: `edge-${fixture.FixtureId}-${now}`,
+      checkedAt: new Date(now).toISOString(),
+    },
+  };
+}
+
+async function agentDecision(fixtureId) {
+  if (!process.env.TXLINE_API_TOKEN) {
+    return json(503, { error: "TXLINE_API_TOKEN is not configured on the server." });
+  }
+
+  const jwt = await getGuestJwt();
+  const apiToken = process.env.TXLINE_API_TOKEN;
+  const fixtures = normalizeArray(await txlineRaw("/api/fixtures/snapshot", jwt, apiToken));
+  const fixture = fixtures.find((item) => String(item.FixtureId) === String(fixtureId));
+
+  if (!fixture) return json(404, { error: "Fixture not found in current TxLINE snapshot." });
+
+  const [odds, scores] = await Promise.all([
+    txlineRaw(`/api/odds/snapshot/${fixtureId}`, jwt, apiToken).catch(() => []),
+    txlineRaw(`/api/scores/snapshot/${fixtureId}`, jwt, apiToken).catch(() => []),
+  ]);
+
+  return json(200, { data: analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores)) });
+}
+
+async function txlineRaw(pathname, jwt, apiToken) {
+  const response = await fetch(`${TXLINE_ORIGIN}${pathname}`, {
+    headers: {
+      Authorization: `Bearer ${jwt}`,
+      "X-Api-Token": apiToken,
+    },
+  });
+  const text = await response.text();
+  let data = text;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (!response.ok) throw new Error(typeof data === "string" ? data : JSON.stringify(data));
+  return data;
+}
+
 function json(status, body) {
   return {
     status,
@@ -69,6 +174,12 @@ async function handleApi(url) {
     if (type === "odds") return txline(`/api/odds/snapshot/${fixtureId}`);
     if (type === "scores") return txline(`/api/scores/snapshot/${fixtureId}`);
     return json(400, { error: "Use type=odds or type=scores." });
+  }
+
+  if (url.pathname === "/api/txline/agent") {
+    const fixtureId = url.searchParams.get("fixtureId");
+    if (!/^\d+$/.test(String(fixtureId))) return json(400, { error: "A numeric fixtureId is required." });
+    return agentDecision(fixtureId);
   }
 
   return json(404, { error: "Not found." });
