@@ -52,6 +52,26 @@ function latestTimestamp(records) {
   }, 0);
 }
 
+function summarizeOdds(odds) {
+  return odds.slice(0, 3).map((item) => ({
+    bookmaker: item.Bookmaker || item.bookmaker || "unknown",
+    market: item.SuperOddsType || item.superOddsType || item.MarketPeriod || item.marketPeriod || "market",
+    priceNames: item.PriceNames || item.priceNames || [],
+    prices: item.Prices || item.prices || [],
+    inRunning: Boolean(item.InRunning ?? item.inRunning),
+    ts: item.Ts || item.ts || null,
+  }));
+}
+
+function summarizeScores(scores) {
+  return scores.slice(0, 3).map((item) => ({
+    period: item.Period || item.period || item.PeriodName || item.periodName || "match",
+    ts: item.Ts || item.ts || null,
+    fixtureId: item.FixtureId || item.fixtureId || null,
+    state: item.GameState || item.gameState || item.Status || item.status || "score-event",
+  }));
+}
+
 function analyzeFixture(fixture, odds, scores) {
   const now = Date.now();
   const startTime = Number(fixture.StartTime || 0);
@@ -86,17 +106,28 @@ function analyzeFixture(fixture, odds, scores) {
       latestOddsTs,
       latestScoresTs,
       state: hasMarketData || hasMatchState ? "SNAPSHOT_AVAILABLE" : "FIXTURE_ONLY",
+      oddsSample: summarizeOdds(odds),
+      scoreSample: summarizeScores(scores),
     },
     agents: {
-      sharpScout: hasMarketData
-        ? `Scanned ${oddsCount} odds records for stale or moving markets.`
-        : "No odds records to scan yet; watching fixture coverage.",
-      marketMaker: hasMarketData
-        ? "MarketMaker can compute bounded quote bands from available odds."
-        : "MarketMaker refuses to quote without odds snapshots.",
-      riskGuard: riskReasons.length
-        ? `Blocked: ${riskReasons.join(" ")}`
-        : "Allowed: market and score snapshots are available.",
+      sharpScout: {
+        verdict: hasMarketData ? "SCANNED_ODDS" : "WAITING_FOR_ODDS",
+        detail: hasMarketData
+          ? `Scanned ${oddsCount} odds records for stale or moving markets.`
+          : "No odds records to scan yet; watching fixture coverage.",
+      },
+      marketMaker: {
+        verdict: hasMarketData ? "QUOTE_MODEL_READY" : "NO_QUOTE",
+        detail: hasMarketData
+          ? "MarketMaker can compute bounded quote bands from available odds."
+          : "MarketMaker refuses to quote without odds snapshots.",
+      },
+      riskGuard: {
+        verdict: riskReasons.length ? "BLOCKED" : "ALLOWED",
+        detail: riskReasons.length
+          ? `Blocked: ${riskReasons.join(" ")}`
+          : "Allowed: market and score snapshots are available.",
+      },
     },
     decision: {
       action,

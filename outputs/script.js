@@ -20,6 +20,10 @@ const heroAction = document.querySelector("#hero-action");
 const proofFixtures = document.querySelector("#proof-fixtures");
 const proofAction = document.querySelector("#proof-action");
 const proofReceipt = document.querySelector("#proof-receipt");
+const receiptIdEl = document.querySelector("#receipt-id");
+const receiptEvidence = document.querySelector("#receipt-evidence");
+const receiptAgents = document.querySelector("#receipt-agents");
+const receiptDecision = document.querySelector("#receipt-decision");
 
 let activeFixture = null;
 let activeButton = null;
@@ -46,6 +50,25 @@ function formatDate(ms) {
 
 function fixtureLabel(fixture) {
   return `${fixture.Participant1} vs ${fixture.Participant2}`;
+}
+
+function agentDetail(value) {
+  if (!value) return "Unavailable";
+  if (typeof value === "string") return value;
+  return `${value.verdict}: ${value.detail}`;
+}
+
+function marketEvidence(receipt) {
+  const oddsSample = receipt.feed?.oddsSample || [];
+  const scoreSample = receipt.feed?.scoreSample || [];
+  const odds = oddsSample[0]
+    ? `Sample odds: ${oddsSample[0].bookmaker}, ${oddsSample[0].market}, prices ${JSON.stringify(oddsSample[0].prices)}.`
+    : "No odds sample returned.";
+  const scores = scoreSample[0]
+    ? `Sample score event: ${scoreSample[0].state}, period ${scoreSample[0].period}.`
+    : "No score sample returned.";
+
+  return `Odds records ${receipt.feed.oddsCount}; score records ${receipt.feed.scoreCount}. ${odds} ${scores}`;
 }
 
 async function apiGet(path) {
@@ -152,11 +175,24 @@ async function runAgent(fixture, options = {}) {
   }
   if (agentTitle) agentTitle.textContent = action === "QUOTE_READY" ? "Quote-ready agents" : "Agents waiting";
   if (agentCopy) {
-    agentCopy.textContent = `${receipt.agents.sharpScout} ${receipt.agents.marketMaker}`;
+    agentCopy.textContent = `${agentDetail(receipt.agents.sharpScout)} ${agentDetail(receipt.agents.marketMaker)}`;
   }
   if (riskTitle) riskTitle.textContent = receipt.decision.allowed ? "RiskGuard allowed" : "RiskGuard blocked";
   if (riskCopy) {
-    riskCopy.textContent = `${receipt.agents.riskGuard} Action: ${action}.`;
+    riskCopy.textContent = `${agentDetail(receipt.agents.riskGuard)} Action: ${action}.`;
+  }
+
+  if (receiptIdEl) receiptIdEl.textContent = receipt.decision.receiptId;
+  if (receiptEvidence) receiptEvidence.textContent = marketEvidence(receipt);
+  if (receiptAgents) {
+    receiptAgents.textContent = [
+      `SharpScout: ${agentDetail(receipt.agents.sharpScout)}`,
+      `MarketMaker: ${agentDetail(receipt.agents.marketMaker)}`,
+      `RiskGuard: ${agentDetail(receipt.agents.riskGuard)}`,
+    ].join(" ");
+  }
+  if (receiptDecision) {
+    receiptDecision.textContent = `${action}; allowed ${receipt.decision.allowed ? "yes" : "no"}; reasons: ${receipt.decision.reasons.join(" ")}`;
   }
 
   if (heroFixtureLabel) heroFixtureLabel.textContent = receipt.fixture.name;
