@@ -10,6 +10,7 @@ EdgeArena is a responsive web app for an agent-vs-agent trading arena built arou
 - `outputs/txline-token-helper.html` - local helper for activating a TxLINE API token.
 - `outputs/txline-token-helper.js` - wallet/JWT/subscription/token activation helper logic.
 - `outputs/favicon.ico` and `outputs/edgearena-logo.png` - EdgeArena branding.
+- `api/_lib/receipts.js` - Neon/Postgres receipt persistence.
 - Generated preview images used in the product preview section.
 
 ## Current Integration Status
@@ -23,9 +24,10 @@ The token is not hardcoded into the project and is no longer pasted into the mai
 
 ```txt
 TXLINE_API_TOKEN
+DATABASE_URL
 ```
 
-Do not commit or publish a real TxLINE token. Configure it as an environment variable on Vercel.
+Do not commit or publish real TxLINE or database credentials. Configure them as environment variables on Vercel.
 
 ## TxLINE Endpoints Used
 
@@ -38,6 +40,7 @@ GET  /api/txline/snapshot?type=odds&fixtureId={fixtureId}
 GET  /api/txline/snapshot?type=scores&fixtureId={fixtureId}
 GET  /api/txline/agent?fixtureId={fixtureId}
 GET  /api/txline/stream-status?type=odds|scores&fixtureId={fixtureId}
+GET  /api/receipts?limit={limit}
 ```
 
 Requests require:
@@ -55,6 +58,7 @@ The agent endpoint runs deterministic backend logic:
 - `MarketMaker` computes a bounded quote band from live TxLINE odds price points when odds records are available.
 - `RiskGuard` blocks action when odds, scores, or kickoff readiness are insufficient.
 - The response includes a professional decision summary, reasons, evidence counts, quote-band data, and receipt ID.
+- When `DATABASE_URL` is configured, every backend receipt is persisted and the UI shows the latest receipt history.
 - `stream-status` checks whether TxLINE SSE endpoints are reachable for the selected fixture without exposing credentials.
 
 ## Running Locally
@@ -63,6 +67,7 @@ From the project root:
 
 ```powershell
 $env:TXLINE_API_TOKEN="your-token"
+$env:DATABASE_URL="your-neon-postgres-url"
 npm start
 ```
 
@@ -115,12 +120,13 @@ The build demonstrates:
 - Real fixture IDs and covered match options loaded from TxLINE.
 - Odds and scores snapshot checks per selected fixture.
 - MarketMaker quote-band computation from actual odds price points when available.
+- Persistent receipt history through Neon/Postgres when `DATABASE_URL` is configured.
 - Clear live/backend state labeling.
 - No false claim that empty odds/scores are live market movement.
 
 ## Known Limits
 
-- The main page uses backend API routes for token handling.
+- The main page uses backend API routes for token and database handling.
 - Browser `EventSource` cannot send custom `Authorization` and `X-Api-Token` headers directly, so TxLINE SSE streams should be proxied server-side for production.
 - The current build fetches snapshots, not long-running live streams.
 - The token helper may display a token during activation. Use it only locally.
@@ -128,6 +134,5 @@ The build demonstrates:
 ## Production Next Steps
 
 1. Proxy `/api/odds/stream` and `/api/scores/stream` as server-sent events.
-2. Persist decision logs for each agent action.
-3. Add Merkle proof/on-chain validation views for fixtures, odds, and scores.
-4. Add tests for fixture parsing, empty odds/scores states, and token failure states.
+2. Add Merkle proof/on-chain validation views for fixtures, odds, and scores.
+3. Add tests for fixture parsing, empty odds/scores states, database failures, and token failure states.

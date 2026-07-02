@@ -1,4 +1,5 @@
 const TXLINE_ORIGIN = "https://txline.txodds.com";
+const { saveReceipt } = require("../_lib/receipts");
 
 async function getGuestJwt() {
   const response = await fetch(`${TXLINE_ORIGIN}/auth/guest/start`, {
@@ -215,9 +216,13 @@ module.exports = async function handler(req, res) {
       txline(`/api/scores/snapshot/${fixtureId}`, jwt, apiToken).catch(() => []),
     ]);
 
-    res.status(200).json({
-      data: analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores)),
-    });
+    const receipt = analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores));
+    receipt.persistence = await saveReceipt(receipt).catch((error) => ({
+      persisted: false,
+      reason: error.message,
+    }));
+
+    res.status(200).json({ data: receipt });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

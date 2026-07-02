@@ -1,6 +1,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { listReceipts, saveReceipt } = require("./api/_lib/receipts");
 
 const root = __dirname;
 const outputs = path.join(root, "outputs");
@@ -207,7 +208,18 @@ async function agentDecision(fixtureId) {
     txlineRaw(`/api/scores/snapshot/${fixtureId}`, jwt, apiToken).catch(() => []),
   ]);
 
-  return json(200, { data: analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores)) });
+  const receipt = analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores));
+  receipt.persistence = await saveReceipt(receipt).catch((error) => ({
+    persisted: false,
+    reason: error.message,
+  }));
+
+  return json(200, { data: receipt });
+}
+
+async function receiptHistory(limit) {
+  const data = await listReceipts(limit);
+  return json(200, { data });
 }
 
 async function streamStatus(type, fixtureId) {
@@ -313,6 +325,10 @@ async function handleApi(url) {
     const type = url.searchParams.get("type");
     if (!/^\d+$/.test(String(fixtureId))) return json(400, { error: "A numeric fixtureId is required." });
     return streamStatus(type, fixtureId);
+  }
+
+  if (url.pathname === "/api/receipts") {
+    return receiptHistory(url.searchParams.get("limit") || 10);
   }
 
   return json(404, { error: "Not found." });

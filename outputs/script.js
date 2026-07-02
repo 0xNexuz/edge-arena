@@ -24,6 +24,8 @@ const receiptIdEl = document.querySelector("#receipt-id");
 const receiptEvidence = document.querySelector("#receipt-evidence");
 const receiptAgents = document.querySelector("#receipt-agents");
 const receiptDecision = document.querySelector("#receipt-decision");
+const receiptHistoryStatus = document.querySelector("#receipt-history-status");
+const receiptHistoryList = document.querySelector("#receipt-history-list");
 
 let activeFixture = null;
 let activeButton = null;
@@ -85,6 +87,15 @@ function quoteBandText(quoteBand) {
   return `Quote band ${quoteBand.bestBid}-${quoteBand.bestAsk}, midpoint ${quoteBand.mid}, spread ${quoteBand.spread}, from ${quoteBand.sampleSize} TxLINE price points.`;
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
 function marketEvidence(receipt) {
   const oddsSample = receipt.feed?.oddsSample || [];
   const scoreSample = receipt.feed?.scoreSample || [];
@@ -97,6 +108,49 @@ function marketEvidence(receipt) {
   const quoteBand = quoteBandText(receipt.feed?.quoteBand || receipt.decision?.evidence?.quoteBand);
 
   return `Odds records: ${receipt.feed.oddsCount}. Score records: ${receipt.feed.scoreCount}. ${quoteBand} ${odds} ${scores}`;
+}
+
+function renderReceiptHistory(payload) {
+  if (!receiptHistoryStatus || !receiptHistoryList) return;
+
+  if (!payload?.configured) {
+    receiptHistoryStatus.textContent = "Receipt database is not configured yet.";
+    receiptHistoryList.innerHTML = "";
+    return;
+  }
+
+  const receipts = Array.isArray(payload.receipts) ? payload.receipts : [];
+  if (!receipts.length) {
+    receiptHistoryStatus.textContent = "Database connected. No receipts have been persisted yet.";
+    receiptHistoryList.innerHTML = "";
+    return;
+  }
+
+  receiptHistoryStatus.textContent = `${receipts.length} latest backend receipts persisted.`;
+  receiptHistoryList.innerHTML = receipts.map((item) => {
+    const quoteBand = item.quote_band
+      ? `${item.quote_band.bestBid}-${item.quote_band.bestAsk}`
+      : "No quote band";
+    const checkedAt = item.checked_at ? formatDate(Date.parse(item.checked_at)) : "Time unavailable";
+
+    return `
+      <li>
+        <strong>${escapeHtml(item.fixture_name)}</strong>
+        <span>${escapeHtml(actionLabel(item.action))}</span>
+        <small>Odds ${escapeHtml(item.odds_count)} | Scores ${escapeHtml(item.score_count)} | ${escapeHtml(quoteBand)} | ${escapeHtml(checkedAt)}</small>
+      </li>
+    `;
+  }).join("");
+}
+
+async function loadReceiptHistory() {
+  try {
+    const payload = await apiGet("/api/receipts?limit=6");
+    renderReceiptHistory(payload);
+  } catch (error) {
+    if (receiptHistoryStatus) receiptHistoryStatus.textContent = `Receipt history unavailable: ${error.message}`;
+    if (receiptHistoryList) receiptHistoryList.innerHTML = "";
+  }
 }
 
 async function apiGet(path) {
@@ -243,6 +297,8 @@ async function runAgent(fixture, options = {}) {
     const scoresState = scoresStream.reachable ? `scores stream ${scoresStream.status}` : `scores stream ${scoresStream.status || "blocked"}`;
     txlineLog.textContent = `Backend receipt refreshed. ${oddsState}; ${scoresState}.`;
   }
+
+  loadReceiptHistory();
 }
 
 async function loadFixtures() {
@@ -275,4 +331,5 @@ async function loadFixtures() {
   }
 }
 
+loadReceiptHistory();
 loadFixtures();

@@ -1002,6 +1002,54 @@ figcaption {
   overflow-wrap: anywhere;
 }
 
+.receipt-history {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-light);
+  padding-top: 14px;
+}
+
+.receipt-history span {
+  color: var(--lime);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.receipt-history p {
+  margin-top: 8px;
+  color: rgba(244, 241, 232, 0.7);
+  font-size: 0.9rem;
+}
+
+.receipt-history ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.receipt-history li {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr 0.8fr;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--line-light);
+  border-radius: 14px;
+  padding: 12px;
+  background: rgba(13, 14, 12, 0.2);
+  color: rgba(244, 241, 232, 0.78);
+  font-size: 0.84rem;
+}
+
+.receipt-history strong {
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.receipt-history small {
+  color: rgba(244, 241, 232, 0.56);
+}
+
 .site-footer {
   flex-wrap: wrap;
   padding: 28px clamp(20px, 5vw, 72px);
@@ -1237,6 +1285,10 @@ figcaption {
   .demo-grid,
   .receipt-grid,
   .preview-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .receipt-history li {
     grid-template-columns: 1fr;
   }
 

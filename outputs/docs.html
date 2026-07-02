@@ -47,6 +47,10 @@
             <p>The selected fixture is sent to <code>/api/txline/agent</code>, where SharpScout, MarketMaker, and RiskGuard return a deterministic action, evidence counts, quote-band data when odds are available, and a receipt ID.</p>
           </article>
           <article>
+            <h3>Persistent receipt history</h3>
+            <p>When <code>DATABASE_URL</code> is configured, each backend agent receipt is saved to Postgres and shown through <code>/api/receipts</code>.</p>
+          </article>
+          <article>
             <h3>Stream reachability check</h3>
             <p>The app calls <code>/api/txline/stream-status</code> for odds and scores so the UI can show whether TxLINE SSE paths are reachable for the selected fixture.</p>
           </article>
@@ -72,6 +76,7 @@
             <p>Set this on Vercel and in local development:</p>
             <ul>
               <li><code>TXLINE_API_TOKEN</code> - activated TxLINE API token.</li>
+              <li><code>DATABASE_URL</code> - Neon/Postgres pooled connection string for receipt history.</li>
             </ul>
           </article>
           <article>
@@ -94,10 +99,6 @@
           <article>
             <h3>Stream proxy</h3>
             <p>Browser <code>EventSource</code> cannot send custom auth headers. Proxy TxLINE odds and scores streams server-side for live event feeds.</p>
-          </article>
-          <article>
-            <h3>Decision ledger</h3>
-            <p>Persist fixture IDs, snapshot counts, strategy decisions, and risk blocks for reviewable receipts.</p>
           </article>
           <article>
             <h3>Proof views</h3>
