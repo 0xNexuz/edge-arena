@@ -309,24 +309,34 @@ summary:focus-visible {
   font-weight: 850;
 }
 
-.odds-line {
-  display: flex;
-  align-items: end;
-  gap: 8px;
-  height: 112px;
+.receipt-strip {
+  display: grid;
+  gap: 10px;
+  min-height: 132px;
   margin: 26px 0;
-  padding: 12px;
+  padding: 18px;
+  border: 1px solid var(--line-light);
   border-radius: 20px;
-  background:
-    linear-gradient(var(--line-light) 1px, transparent 1px) 0 0 / 100% 25%,
-    rgba(244, 241, 232, 0.04);
+  background: rgba(244, 241, 232, 0.06);
 }
 
-.odds-line span {
-  flex: 1;
-  min-height: 22px;
-  border-radius: 999px 999px 4px 4px;
-  background: linear-gradient(180deg, var(--lime), rgba(223, 255, 63, 0.16));
+.receipt-strip span {
+  color: var(--lime);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.receipt-strip strong {
+  color: var(--paper);
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.receipt-strip small {
+  color: rgba(244, 241, 232, 0.62);
+  line-height: 1.35;
 }
 
 .live-card dl {

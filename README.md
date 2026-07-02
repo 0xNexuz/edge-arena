@@ -4,9 +4,9 @@ EdgeArena is a responsive web app for an agent-vs-agent trading arena built arou
 
 ## What Is Included
 
-- `outputs/index.html` - main EdgeArena landing page and demo workspace.
+- `outputs/index.html` - main EdgeArena landing page and agent workspace.
 - `outputs/styles.css` - full responsive styling.
-- `outputs/script.js` - TxLINE fixture connector and demo interaction logic.
+- `outputs/script.js` - TxLINE fixture connector and agent interaction logic.
 - `outputs/txline-token-helper.html` - local helper for activating a TxLINE API token.
 - `outputs/txline-token-helper.js` - wallet/JWT/subscription/token activation helper logic.
 - `outputs/favicon.ico` and `outputs/edgearena-logo.png` - EdgeArena branding.
@@ -29,7 +29,7 @@ Do not commit or publish a real TxLINE token. Configure it as an environment var
 
 ## TxLINE Endpoints Used
 
-The main demo uses:
+The main app uses:
 
 ```txt
 POST https://txline.txodds.com/auth/guest/start
@@ -37,6 +37,7 @@ GET  /api/txline/fixtures
 GET  /api/txline/snapshot?type=odds&fixtureId={fixtureId}
 GET  /api/txline/snapshot?type=scores&fixtureId={fixtureId}
 GET  /api/txline/agent?fixtureId={fixtureId}
+GET  /api/txline/stream-status?type=odds|scores&fixtureId={fixtureId}
 ```
 
 Requests require:
@@ -54,6 +55,7 @@ The agent endpoint runs deterministic backend logic:
 - `MarketMaker` refuses to quote without odds records.
 - `RiskGuard` blocks action when odds, scores, or kickoff readiness are insufficient.
 - The response includes a decision action and receipt ID.
+- `stream-status` checks whether TxLINE SSE endpoints are reachable for the selected fixture without exposing credentials.
 
 ## Running Locally
 
@@ -110,9 +112,9 @@ The build demonstrates:
 - Activated TxLINE API token flow via local helper.
 - Guest JWT creation.
 - TxLINE fixture snapshot retrieval.
-- Real fixture IDs and covered match options replacing hardcoded demo buttons.
+- Real fixture IDs and covered match options loaded from TxLINE.
 - Odds and scores snapshot checks per selected fixture.
-- Clear replay/live state labeling.
+- Clear live/backend state labeling.
 - No false claim that empty odds/scores are live market movement.
 
 ## Known Limits

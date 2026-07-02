@@ -134,6 +134,56 @@ async function agentDecision(fixtureId) {
   return json(200, { data: analyzeFixture(fixture, normalizeArray(odds), normalizeArray(scores)) });
 }
 
+async function streamStatus(type, fixtureId) {
+  if (!process.env.TXLINE_API_TOKEN) {
+    return json(503, { error: "TXLINE_API_TOKEN is not configured on the server." });
+  }
+
+  const streamPath = type === "odds"
+    ? `/api/odds/stream?fixtureId=${fixtureId}`
+    : type === "scores"
+      ? `/api/scores/stream?fixtureId=${fixtureId}`
+      : "";
+
+  if (!streamPath) return json(400, { error: "Use type=odds or type=scores." });
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3500);
+
+  try {
+    const jwt = await getGuestJwt();
+    const response = await fetch(`${TXLINE_ORIGIN}${streamPath}`, {
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        "X-Api-Token": process.env.TXLINE_API_TOKEN,
+      },
+      signal: controller.signal,
+    });
+
+    return json(response.ok ? 200 : response.status, {
+      data: {
+        type,
+        fixtureId,
+        reachable: response.ok,
+        status: response.status,
+        contentType: response.headers.get("content-type") || "",
+      },
+    });
+  } catch (error) {
+    return json(200, {
+      data: {
+        type,
+        fixtureId,
+        reachable: false,
+        status: "timeout",
+        reason: error.name === "AbortError" ? "No stream response before timeout." : error.message,
+      },
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function txlineRaw(pathname, jwt, apiToken) {
   const response = await fetch(`${TXLINE_ORIGIN}${pathname}`, {
     headers: {
@@ -180,6 +230,13 @@ async function handleApi(url) {
     const fixtureId = url.searchParams.get("fixtureId");
     if (!/^\d+$/.test(String(fixtureId))) return json(400, { error: "A numeric fixtureId is required." });
     return agentDecision(fixtureId);
+  }
+
+  if (url.pathname === "/api/txline/stream-status") {
+    const fixtureId = url.searchParams.get("fixtureId");
+    const type = url.searchParams.get("type");
+    if (!/^\d+$/.test(String(fixtureId))) return json(400, { error: "A numeric fixtureId is required." });
+    return streamStatus(type, fixtureId);
   }
 
   return json(404, { error: "Not found." });

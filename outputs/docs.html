@@ -22,7 +22,7 @@
             token activation helper, and production hardening path.
           </p>
           <div class="hero-actions">
-            <a class="button primary" href="/#demo">Open arena</a>
+            <a class="button primary" href="/#arena">Open arena</a>
             <a class="button ghost" href="/token-helper">Token helper</a>
           </div>
         </div>
@@ -45,6 +45,10 @@
           <article>
             <h3>Backend agent receipt</h3>
             <p>The selected fixture is sent to <code>/api/txline/agent</code>, where SharpScout, MarketMaker, and RiskGuard return a deterministic action and receipt ID.</p>
+          </article>
+          <article>
+            <h3>Stream reachability check</h3>
+            <p>The app calls <code>/api/txline/stream-status</code> for odds and scores so the UI can show whether TxLINE SSE paths are reachable for the selected fixture.</p>
           </article>
           <article>
             <h3>No frontend token entry</h3>

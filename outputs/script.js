@@ -10,6 +10,20 @@ const agentTitle = document.querySelector("#agent-title");
 const agentCopy = document.querySelector("#agent-copy");
 const riskTitle = document.querySelector("#risk-title");
 const riskCopy = document.querySelector("#risk-copy");
+const heroFixtureLabel = document.querySelector("#hero-fixture-label");
+const heroAgentState = document.querySelector("#hero-agent-state");
+const heroReceipt = document.querySelector("#hero-receipt");
+const heroReason = document.querySelector("#hero-reason");
+const heroFixtureCount = document.querySelector("#hero-fixture-count");
+const heroRisk = document.querySelector("#hero-risk");
+const heroAction = document.querySelector("#hero-action");
+const proofFixtures = document.querySelector("#proof-fixtures");
+const proofAction = document.querySelector("#proof-action");
+const proofReceipt = document.querySelector("#proof-receipt");
+
+let activeFixture = null;
+let activeButton = null;
+let agentRefreshTimer = null;
 
 function setTxlineStatus(status, log, isLive = false) {
   if (txlineStatus) txlineStatus.textContent = status;
@@ -55,7 +69,9 @@ function renderFixtureError(message) {
   if (agentTitle) agentTitle.textContent = "Agents paused";
   if (agentCopy) agentCopy.textContent = "No fixture data was returned to the arena.";
   if (riskTitle) riskTitle.textContent = "RiskGuard blocked";
-  if (riskCopy) riskCopy.textContent = "Trading simulation cannot run without verified feed data.";
+  if (riskCopy) riskCopy.textContent = "Agent action cannot run without verified feed data.";
+  if (heroAgentState) heroAgentState.textContent = "Blocked";
+  if (heroReason) heroReason.textContent = message;
 }
 
 function renderFixtures(fixtures) {
@@ -78,6 +94,8 @@ function renderFixtures(fixtures) {
 }
 
 async function selectFixture(fixture, button) {
+  activeFixture = fixture;
+  activeButton = button;
   document.querySelectorAll(".match-option").forEach((item) => item.classList.remove("active"));
   button?.classList.add("active");
 
@@ -92,6 +110,25 @@ async function selectFixture(fixture, button) {
   if (riskTitle) riskTitle.textContent = "RiskGuard pending";
   if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
 
+  await runAgent(fixture);
+
+  clearInterval(agentRefreshTimer);
+  agentRefreshTimer = setInterval(() => {
+    if (activeFixture) runAgent(activeFixture, { silent: true });
+  }, 30000);
+}
+
+async function runAgent(fixture, options = {}) {
+  if (!options.silent) {
+    if (agentTitle) agentTitle.textContent = "Checking market state";
+    if (agentCopy) agentCopy.textContent = "Running SharpScout, MarketMaker, and RiskGuard on the backend.";
+    if (riskTitle) riskTitle.textContent = "RiskGuard pending";
+    if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
+    if (heroAgentState) heroAgentState.textContent = "Running agents";
+    if (heroReceipt) heroReceipt.textContent = "Requesting receipt";
+    if (heroReason) heroReason.textContent = "Backend agent endpoint is evaluating the selected fixture.";
+  }
+
   let receipt;
   try {
     receipt = await apiGet(`/api/txline/agent?fixtureId=${fixture.FixtureId}`);
@@ -100,6 +137,9 @@ async function selectFixture(fixture, button) {
     if (agentCopy) agentCopy.textContent = error.message;
     if (riskTitle) riskTitle.textContent = "RiskGuard blocked";
     if (riskCopy) riskCopy.textContent = "No agent action is allowed without a backend decision receipt.";
+    if (heroAgentState) heroAgentState.textContent = "Blocked";
+    if (heroReceipt) heroReceipt.textContent = "No receipt";
+    if (heroReason) heroReason.textContent = error.message;
     return;
   }
   const oddsCount = receipt.feed?.oddsCount || 0;
@@ -118,6 +158,26 @@ async function selectFixture(fixture, button) {
   if (riskCopy) {
     riskCopy.textContent = `${receipt.agents.riskGuard} Action: ${action}.`;
   }
+
+  if (heroFixtureLabel) heroFixtureLabel.textContent = receipt.fixture.name;
+  if (heroAgentState) heroAgentState.textContent = receipt.decision.allowed ? "Quote ready" : "Risk blocked";
+  if (heroReceipt) heroReceipt.textContent = receipt.decision.receiptId;
+  if (heroReason) heroReason.textContent = receipt.decision.reasons.join(" ");
+  if (heroRisk) heroRisk.textContent = receipt.decision.allowed ? "Allowed" : "Blocked";
+  if (heroAction) heroAction.textContent = action;
+  if (proofAction) proofAction.textContent = action;
+  if (proofReceipt) proofReceipt.textContent = "yes";
+
+  const [oddsStream, scoresStream] = await Promise.all([
+    apiGet(`/api/txline/stream-status?type=odds&fixtureId=${fixture.FixtureId}`).catch((error) => ({ reachable: false, reason: error.message })),
+    apiGet(`/api/txline/stream-status?type=scores&fixtureId=${fixture.FixtureId}`).catch((error) => ({ reachable: false, reason: error.message })),
+  ]);
+
+  if (txlineLog) {
+    const oddsState = oddsStream.reachable ? `odds stream ${oddsStream.status}` : `odds stream ${oddsStream.status || "blocked"}`;
+    const scoresState = scoresStream.reachable ? `scores stream ${scoresStream.status}` : `scores stream ${scoresStream.status || "blocked"}`;
+    txlineLog.textContent = `Backend receipt refreshed. ${oddsState}; ${scoresState}.`;
+  }
 }
 
 async function loadFixtures() {
@@ -133,6 +193,8 @@ async function loadFixtures() {
     }
 
     renderFixtures(fixtures);
+    if (heroFixtureCount) heroFixtureCount.textContent = String(fixtures.length);
+    if (proofFixtures) proofFixtures.textContent = String(fixtures.length);
     setTxlineStatus(
       "TxLINE fixtures connected",
       `${fixtures.length} fixtures loaded through the backend proxy.`,
