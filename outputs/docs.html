@@ -44,11 +44,15 @@
           </article>
           <article>
             <h3>Backend agent receipt</h3>
-            <p>The selected fixture is sent to <code>/api/txline/agent</code>, where SharpScout, MarketMaker, and RiskGuard return a deterministic action and receipt ID.</p>
+            <p>The selected fixture is sent to <code>/api/txline/agent</code>, where SharpScout, MarketMaker, and RiskGuard return a deterministic action, evidence counts, quote-band data when odds are available, and a receipt ID.</p>
           </article>
           <article>
             <h3>Stream reachability check</h3>
             <p>The app calls <code>/api/txline/stream-status</code> for odds and scores so the UI can show whether TxLINE SSE paths are reachable for the selected fixture.</p>
+          </article>
+          <article>
+            <h3>Quote-band model</h3>
+            <p>When TxLINE returns odds price points, MarketMaker computes a bounded quote band, midpoint, spread, and sample size. If odds are unavailable, it refuses to quote.</p>
           </article>
           <article>
             <h3>No frontend token entry</h3>

@@ -73,6 +73,31 @@ function summarizeOdds(odds) {
   }));
 }
 
+function collectPrices(odds) {
+  return odds.flatMap((item) => {
+    const prices = item.Prices || item.prices || [];
+    return prices.map(Number).filter(Number.isFinite);
+  });
+}
+
+function computeQuoteBand(odds) {
+  const prices = collectPrices(odds);
+  if (!prices.length) return null;
+
+  const bestBid = Math.min(...prices);
+  const bestAsk = Math.max(...prices);
+  const mid = Math.round((bestBid + bestAsk) / 2);
+
+  return {
+    bestBid,
+    bestAsk,
+    mid,
+    spread: bestAsk - bestBid,
+    sampleSize: prices.length,
+    unit: "TxLINE price units",
+  };
+}
+
 function summarizeScores(scores) {
   return scores.slice(0, 3).map((item) => ({
     period: item.Period || item.period || item.PeriodName || item.periodName || "match",
@@ -88,15 +113,24 @@ function analyzeFixture(fixture, odds, scores) {
   const minutesToKickoff = startTime ? Math.round((startTime - now) / 60000) : null;
   const oddsCount = odds.length;
   const scoreCount = scores.length;
+  const hasMarketData = oddsCount > 0;
+  const hasMatchState = scoreCount > 0;
+  const quoteBand = computeQuoteBand(odds);
+  const dataReasons = [];
   const riskReasons = [];
 
-  if (!oddsCount) riskReasons.push("No odds snapshot available for selected fixture.");
-  if (!scoreCount) riskReasons.push("No score snapshot available for selected fixture.");
+  if (!hasMarketData) dataReasons.push("Odds snapshot is not available for the selected fixture.");
+  if (!hasMatchState) dataReasons.push("Score snapshot is not available for the selected fixture.");
   if (minutesToKickoff !== null && minutesToKickoff > 180) {
-    riskReasons.push("Fixture is more than three hours from kickoff.");
+    riskReasons.push("Fixture is outside the active quoting window.");
   }
 
-  const action = riskReasons.length ? "WAIT_FOR_DATA" : "QUOTE_READY";
+  const action = !hasMarketData
+    ? "WAIT_FOR_MARKET_DATA"
+    : riskReasons.length || !hasMatchState
+      ? "QUOTE_BLOCKED"
+      : "QUOTE_READY";
+  const reasons = [...dataReasons, ...riskReasons];
 
   return {
     fixture: {
@@ -112,33 +146,44 @@ function analyzeFixture(fixture, odds, scores) {
       latestOddsTs: latestTimestamp(odds),
       latestScoresTs: latestTimestamp(scores),
       state: oddsCount || scoreCount ? "SNAPSHOT_AVAILABLE" : "FIXTURE_ONLY",
+      quoteBand,
       oddsSample: summarizeOdds(odds),
       scoreSample: summarizeScores(scores),
     },
     agents: {
       sharpScout: {
-        verdict: oddsCount ? "SCANNED_ODDS" : "WAITING_FOR_ODDS",
-        detail: oddsCount
-          ? `Scanned ${oddsCount} odds records for stale or moving markets.`
-          : "No odds records to scan yet; watching fixture coverage.",
+        verdict: hasMarketData ? "ODDS_REVIEWED" : "WAITING_FOR_ODDS",
+        detail: hasMarketData
+          ? `Reviewed ${oddsCount} TxLINE odds records for stale or moving markets.`
+          : "No odds snapshot is available yet, so SharpScout is holding the fixture in watch mode.",
       },
       marketMaker: {
-        verdict: oddsCount ? "QUOTE_MODEL_READY" : "NO_QUOTE",
-        detail: oddsCount
-          ? "MarketMaker can compute bounded quote bands from available odds."
-          : "MarketMaker refuses to quote without odds snapshots.",
+        verdict: quoteBand ? "QUOTE_BAND_COMPUTED" : "NO_MARKET_INPUT",
+        detail: quoteBand
+          ? `Computed a bounded quote band of ${quoteBand.bestBid}-${quoteBand.bestAsk} with midpoint ${quoteBand.mid} from ${quoteBand.sampleSize} TxLINE price points.`
+          : "MarketMaker did not quote because no odds price points were available.",
       },
       riskGuard: {
-        verdict: riskReasons.length ? "BLOCKED" : "ALLOWED",
-        detail: riskReasons.length
-          ? `Blocked: ${riskReasons.join(" ")}`
-          : "Allowed: market and score snapshots are available.",
+        verdict: action === "QUOTE_READY" ? "CLEARED" : "BLOCKED",
+        detail: action === "QUOTE_READY"
+          ? "Cleared for quoting because odds and score snapshots are available inside the active window."
+          : `Quote blocked because ${reasons.join(" ")}`,
       },
     },
     decision: {
       action,
       allowed: action === "QUOTE_READY",
-      reasons: riskReasons.length ? riskReasons : ["Required snapshots are available."],
+      summary: action === "QUOTE_READY"
+        ? "Quote ready after market, score, and risk checks."
+        : action === "WAIT_FOR_MARKET_DATA"
+          ? "Waiting for TxLINE odds before any agent action is allowed."
+          : "Quote blocked after market evidence review.",
+      reasons: reasons.length ? reasons : ["Odds and score snapshots are available inside the active quoting window."],
+      evidence: {
+        oddsCount,
+        scoreCount,
+        quoteBand,
+      },
       receiptId: `edge-${fixture.FixtureId}-${now}`,
       checkedAt: new Date(now).toISOString(),
     },

@@ -52,9 +52,9 @@ The backend then calls TxLINE with the required guest JWT and `X-Api-Token`. Odd
 The agent endpoint runs deterministic backend logic:
 
 - `SharpScout` checks odds snapshot availability.
-- `MarketMaker` refuses to quote without odds records.
+- `MarketMaker` computes a bounded quote band from live TxLINE odds price points when odds records are available.
 - `RiskGuard` blocks action when odds, scores, or kickoff readiness are insufficient.
-- The response includes a decision action and receipt ID.
+- The response includes a professional decision summary, reasons, evidence counts, quote-band data, and receipt ID.
 - `stream-status` checks whether TxLINE SSE endpoints are reachable for the selected fixture without exposing credentials.
 
 ## Running Locally
@@ -114,6 +114,7 @@ The build demonstrates:
 - TxLINE fixture snapshot retrieval.
 - Real fixture IDs and covered match options loaded from TxLINE.
 - Odds and scores snapshot checks per selected fixture.
+- MarketMaker quote-band computation from actual odds price points when available.
 - Clear live/backend state labeling.
 - No false claim that empty odds/scores are live market movement.
 

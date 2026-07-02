@@ -55,7 +55,34 @@ function fixtureLabel(fixture) {
 function agentDetail(value) {
   if (!value) return "Unavailable";
   if (typeof value === "string") return value;
-  return `${value.verdict}: ${value.detail}`;
+  return `${verdictLabel(value.verdict)} - ${value.detail}`;
+}
+
+function verdictLabel(verdict) {
+  const labels = {
+    ODDS_REVIEWED: "Odds reviewed",
+    WAITING_FOR_ODDS: "Waiting for odds",
+    QUOTE_BAND_COMPUTED: "Quote band computed",
+    NO_MARKET_INPUT: "Market input missing",
+    CLEARED: "Cleared",
+    BLOCKED: "Blocked",
+    ALLOWED: "Cleared",
+  };
+  return labels[verdict] || String(verdict || "Unavailable").replaceAll("_", " ").toLowerCase();
+}
+
+function actionLabel(action) {
+  const labels = {
+    QUOTE_READY: "Quote ready",
+    QUOTE_BLOCKED: "Quote blocked",
+    WAIT_FOR_MARKET_DATA: "Waiting for market data",
+  };
+  return labels[action] || String(action || "Unknown").replaceAll("_", " ").toLowerCase();
+}
+
+function quoteBandText(quoteBand) {
+  if (!quoteBand) return "No quote band was computed because TxLINE did not return odds price points.";
+  return `Quote band ${quoteBand.bestBid}-${quoteBand.bestAsk}, midpoint ${quoteBand.mid}, spread ${quoteBand.spread}, from ${quoteBand.sampleSize} TxLINE price points.`;
 }
 
 function marketEvidence(receipt) {
@@ -67,8 +94,9 @@ function marketEvidence(receipt) {
   const scores = scoreSample[0]
     ? `Sample score event: ${scoreSample[0].state}, period ${scoreSample[0].period}.`
     : "No score sample returned.";
+  const quoteBand = quoteBandText(receipt.feed?.quoteBand || receipt.decision?.evidence?.quoteBand);
 
-  return `Odds records ${receipt.feed.oddsCount}; score records ${receipt.feed.scoreCount}. ${odds} ${scores}`;
+  return `Odds records: ${receipt.feed.oddsCount}. Score records: ${receipt.feed.scoreCount}. ${quoteBand} ${odds} ${scores}`;
 }
 
 async function apiGet(path) {
@@ -168,18 +196,19 @@ async function runAgent(fixture, options = {}) {
   const oddsCount = receipt.feed?.oddsCount || 0;
   const scoreCount = receipt.feed?.scoreCount || 0;
   const action = receipt.decision?.action || "UNKNOWN";
+  const actionText = actionLabel(action);
 
   if (feedTitle) feedTitle.textContent = `${receipt.feed?.state || "FIXTURE"} feed`;
   if (feedCopy) {
     feedCopy.textContent = `${receipt.fixture.competition} | odds ${oddsCount} | scores ${scoreCount} | receipt ${receipt.decision.receiptId}`;
   }
-  if (agentTitle) agentTitle.textContent = action === "QUOTE_READY" ? "Quote-ready agents" : "Agents waiting";
+  if (agentTitle) agentTitle.textContent = action === "QUOTE_READY" ? "Quote-ready agents" : actionText;
   if (agentCopy) {
     agentCopy.textContent = `${agentDetail(receipt.agents.sharpScout)} ${agentDetail(receipt.agents.marketMaker)}`;
   }
   if (riskTitle) riskTitle.textContent = receipt.decision.allowed ? "RiskGuard allowed" : "RiskGuard blocked";
   if (riskCopy) {
-    riskCopy.textContent = `${agentDetail(receipt.agents.riskGuard)} Action: ${action}.`;
+    riskCopy.textContent = `${agentDetail(receipt.agents.riskGuard)} Decision: ${actionText}.`;
   }
 
   if (receiptIdEl) receiptIdEl.textContent = receipt.decision.receiptId;
@@ -192,16 +221,16 @@ async function runAgent(fixture, options = {}) {
     ].join(" ");
   }
   if (receiptDecision) {
-    receiptDecision.textContent = `${action}; allowed ${receipt.decision.allowed ? "yes" : "no"}; reasons: ${receipt.decision.reasons.join(" ")}`;
+    receiptDecision.textContent = `${actionText}. Allowed: ${receipt.decision.allowed ? "yes" : "no"}. Reasons: ${receipt.decision.reasons.join(" ")}`;
   }
 
   if (heroFixtureLabel) heroFixtureLabel.textContent = receipt.fixture.name;
-  if (heroAgentState) heroAgentState.textContent = receipt.decision.allowed ? "Quote ready" : "Risk blocked";
+  if (heroAgentState) heroAgentState.textContent = actionText;
   if (heroReceipt) heroReceipt.textContent = receipt.decision.receiptId;
   if (heroReason) heroReason.textContent = receipt.decision.reasons.join(" ");
   if (heroRisk) heroRisk.textContent = receipt.decision.allowed ? "Allowed" : "Blocked";
-  if (heroAction) heroAction.textContent = action;
-  if (proofAction) proofAction.textContent = action;
+  if (heroAction) heroAction.textContent = actionText;
+  if (proofAction) proofAction.textContent = actionText;
   if (proofReceipt) proofReceipt.textContent = "yes";
 
   const [oddsStream, scoresStream] = await Promise.all([
