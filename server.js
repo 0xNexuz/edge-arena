@@ -65,6 +65,8 @@ function latestTimestamp(records) {
 
 function summarizeOdds(odds) {
   return odds.slice(0, 3).map((item) => ({
+    fixtureId: item.FixtureId || item.fixtureId || null,
+    messageId: item.MessageId || item.messageId || null,
     bookmaker: item.Bookmaker || item.bookmaker || "unknown",
     market: item.SuperOddsType || item.superOddsType || item.MarketPeriod || item.marketPeriod || "market",
     priceNames: item.PriceNames || item.priceNames || [],
@@ -101,10 +103,12 @@ function computeQuoteBand(odds) {
 
 function summarizeScores(scores) {
   return scores.slice(0, 3).map((item) => ({
+    seq: item.Seq || item.seq || null,
     period: item.Period || item.period || item.PeriodName || item.periodName || "match",
     ts: item.Ts || item.ts || null,
     fixtureId: item.FixtureId || item.fixtureId || null,
     state: item.GameState || item.gameState || item.Status || item.status || "score-event",
+    statKeys: item.Stats && typeof item.Stats === "object" ? Object.keys(item.Stats) : [],
   }));
 }
 
@@ -228,9 +232,9 @@ async function streamStatus(type, fixtureId) {
   }
 
   const streamPath = type === "odds"
-    ? `/api/odds/stream?fixtureId=${fixtureId}`
+    ? "/api/odds/stream"
     : type === "scores"
-      ? `/api/scores/stream?fixtureId=${fixtureId}`
+      ? "/api/scores/stream"
       : "";
 
   if (!streamPath) return json(400, { error: "Use type=odds or type=scores." });
@@ -269,6 +273,238 @@ async function streamStatus(type, fixtureId) {
     });
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+function streamPath(type) {
+  if (type === "odds") return "/api/odds/stream";
+  if (type === "scores") return "/api/scores/stream";
+  return "";
+}
+
+function parseSseBlock(block) {
+  const message = { data: "" };
+
+  block.split(/\r?\n/).forEach((rawLine) => {
+    if (!rawLine || rawLine.startsWith(":")) return;
+    const separatorIndex = rawLine.indexOf(":");
+    const field = separatorIndex === -1 ? rawLine : rawLine.slice(0, separatorIndex);
+    const value = separatorIndex === -1 ? "" : rawLine.slice(separatorIndex + 1).replace(/^ /, "");
+
+    if (field === "data") message.data += `${value}\n`;
+    if (field === "event") message.event = value;
+    if (field === "id") message.id = value;
+    if (field === "retry") message.retry = Number(value);
+  });
+
+  message.data = message.data.replace(/\n$/, "");
+  return message.data || message.event || message.id ? message : null;
+}
+
+function hasFixtureId(value, fixtureId) {
+  if (!fixtureId) return true;
+  if (value === null || value === undefined) return false;
+  if (String(value) === String(fixtureId)) return true;
+  if (Array.isArray(value)) return value.some((item) => hasFixtureId(item, fixtureId));
+  if (typeof value === "object") {
+    return Object.entries(value).some(([key, item]) => {
+      if (key.toLowerCase() === "fixtureid" && String(item) === String(fixtureId)) return true;
+      return hasFixtureId(item, fixtureId);
+    });
+  }
+  return false;
+}
+
+function writeSseEvent(res, event, data) {
+  res.write(`event: ${event}\n`);
+  res.write(`data: ${JSON.stringify(data)}\n\n`);
+}
+
+async function streamProxy(req, res, url) {
+  if (!process.env.TXLINE_API_TOKEN) {
+    res.writeHead(503, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: "TXLINE_API_TOKEN is not configured on the server." }));
+    return;
+  }
+
+  const type = url.searchParams.get("type");
+  const fixtureId = url.searchParams.get("fixtureId");
+  const pathname = streamPath(type);
+  if (!pathname) {
+    res.writeHead(400, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: "Use type=odds|scores." }));
+    return;
+  }
+
+  const controller = new AbortController();
+  req.on("close", () => controller.abort());
+
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+
+  const heartbeat = setInterval(() => {
+    res.write(`: edgearena heartbeat ${Date.now()}\n\n`);
+  }, 15000);
+  const maxDuration = setTimeout(() => {
+    writeSseEvent(res, "close", { reason: "Reconnecting stream proxy.", type, fixtureId });
+    controller.abort();
+  }, 55000);
+
+  try {
+    const jwt = await getGuestJwt();
+    const response = await fetch(`${TXLINE_ORIGIN}${pathname}`, {
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        "X-Api-Token": process.env.TXLINE_API_TOKEN,
+        Accept: "text/event-stream",
+        "Cache-Control": "no-cache",
+      },
+      signal: controller.signal,
+    });
+
+    if (!response.ok || !response.body) {
+      writeSseEvent(res, "error", { status: response.status, type, fixtureId });
+      return;
+    }
+
+    writeSseEvent(res, "open", { status: response.status, type, fixtureId });
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let separator = buffer.match(/\r?\n\r?\n/);
+
+      while (separator?.index !== undefined) {
+        const block = buffer.slice(0, separator.index);
+        buffer = buffer.slice(separator.index + separator[0].length);
+        const message = parseSseBlock(block);
+
+        if (message) {
+          let parsed = message.data;
+          try {
+            parsed = JSON.parse(message.data);
+          } catch {
+            parsed = message.data;
+          }
+
+          if (hasFixtureId(parsed, fixtureId)) {
+            writeSseEvent(res, "message", {
+              id: message.id || null,
+              upstreamEvent: message.event || "message",
+              type,
+              fixtureId,
+              payload: parsed,
+            });
+          }
+        }
+
+        separator = buffer.match(/\r?\n\r?\n/);
+      }
+    }
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      writeSseEvent(res, "error", { type, fixtureId, reason: error.message });
+    }
+  } finally {
+    clearInterval(heartbeat);
+    clearTimeout(maxDuration);
+    res.end();
+  }
+}
+
+function proofPath(query) {
+  const type = String(query.get("type") || "");
+
+  if (type === "fixture") {
+    if (!/^\d+$/.test(String(query.get("fixtureId")))) return "";
+    const params = new URLSearchParams({ fixtureId: String(query.get("fixtureId")) });
+    if (/^\d+$/.test(String(query.get("timestamp")))) params.set("timestamp", String(query.get("timestamp")));
+    return `/api/fixtures/validation?${params}`;
+  }
+
+  if (type === "odds") {
+    if (!query.get("messageId") || !/^\d+$/.test(String(query.get("ts")))) return "";
+    const params = new URLSearchParams({
+      messageId: String(query.get("messageId")),
+      ts: String(query.get("ts")),
+    });
+    return `/api/odds/validation?${params}`;
+  }
+
+  if (type === "score") {
+    if (
+      !/^\d+$/.test(String(query.get("fixtureId"))) ||
+      !/^\d+$/.test(String(query.get("seq"))) ||
+      !/^\d+$/.test(String(query.get("statKey")))
+    ) {
+      return "";
+    }
+    const params = new URLSearchParams({
+      fixtureId: String(query.get("fixtureId")),
+      seq: String(query.get("seq")),
+      statKey: String(query.get("statKey")),
+    });
+    if (/^\d+$/.test(String(query.get("statKey2")))) params.set("statKey2", String(query.get("statKey2")));
+    return `/api/scores/stat-validation?${params}`;
+  }
+
+  return "";
+}
+
+function proofSummary(type, proof) {
+  if (!proof || typeof proof !== "object") return {};
+
+  return {
+    type,
+    fixtureId: proof.summary?.fixtureId || proof.snapshot?.FixtureId || proof.odds?.FixtureId || null,
+    root:
+      proof.summary?.updateSubTreeRoot ||
+      proof.summary?.oddsSubTreeRoot ||
+      proof.summary?.eventStatsSubTreeRoot ||
+      proof.eventStatRoot ||
+      null,
+    subTreeProofNodes: Array.isArray(proof.subTreeProof) ? proof.subTreeProof.length : null,
+    mainTreeProofNodes: Array.isArray(proof.mainTreeProof) ? proof.mainTreeProof.length : null,
+    statProofNodes: Array.isArray(proof.statProof) ? proof.statProof.length : null,
+  };
+}
+
+async function proofRequest(query) {
+  if (!process.env.TXLINE_API_TOKEN) {
+    return json(503, { error: "TXLINE_API_TOKEN is not configured on the server." });
+  }
+
+  const pathname = proofPath(query);
+  if (!pathname) return json(400, { error: "Invalid proof request." });
+
+  try {
+    const jwt = await getGuestJwt();
+    const proof = await txlineRaw(pathname, jwt, process.env.TXLINE_API_TOKEN);
+    return json(200, {
+      data: {
+        available: true,
+        endpoint: pathname,
+        summary: proofSummary(query.get("type"), proof),
+        proof,
+      },
+    });
+  } catch (error) {
+    return json(200, {
+      data: {
+        available: false,
+        endpoint: pathname,
+        reason: error.message,
+      },
+    });
   }
 }
 
@@ -327,6 +563,10 @@ async function handleApi(url) {
     return streamStatus(type, fixtureId);
   }
 
+  if (url.pathname === "/api/txline/proof") {
+    return proofRequest(url.searchParams);
+  }
+
   if (url.pathname === "/api/receipts") {
     return receiptHistory(url.searchParams.get("limit") || 10);
   }
@@ -345,6 +585,11 @@ function staticPath(urlPath) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host}`);
+
+    if (url.pathname === "/api/txline/stream") {
+      await streamProxy(req, res, url);
+      return;
+    }
 
     if (url.pathname.startsWith("/api/")) {
       const result = await handleApi(url);

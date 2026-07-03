@@ -52,11 +52,19 @@
           </article>
           <article>
             <h3>Stream reachability check</h3>
-            <p>The app calls <code>/api/txline/stream-status</code> for odds and scores so the UI can show whether TxLINE SSE paths are reachable for the selected fixture.</p>
+            <p>The app calls <code>/api/txline/stream-status</code> for odds and scores so the UI can show whether TxLINE SSE paths are reachable from the backend.</p>
+          </article>
+          <article>
+            <h3>Live SSE proxy</h3>
+            <p>The app opens <code>/api/txline/stream</code> with browser <code>EventSource</code>. The backend attaches TxLINE credentials and filters stream messages for the selected fixture.</p>
           </article>
           <article>
             <h3>Quote-band model</h3>
             <p>When TxLINE returns odds price points, MarketMaker computes a bounded quote band, midpoint, spread, and sample size. If odds are unavailable, it refuses to quote.</p>
+          </article>
+          <article>
+            <h3>Merkle proof view</h3>
+            <p>The proof panel calls <code>/api/txline/proof</code> for fixture, odds, and score-stat validation payloads when the selected evidence includes the required identifiers.</p>
           </article>
           <article>
             <h3>No frontend token entry</h3>
@@ -98,11 +106,11 @@
         <div class="docs-list">
           <article>
             <h3>Stream proxy</h3>
-            <p>Browser <code>EventSource</code> cannot send custom auth headers. Proxy TxLINE odds and scores streams server-side for live event feeds.</p>
+            <p>Serverless SSE connections reconnect periodically, so the UI treats the proxy as a live window rather than a permanent socket.</p>
           </article>
           <article>
             <h3>Proof views</h3>
-            <p>Add fixture, odds, and score validation views for Merkle/on-chain verification.</p>
+            <p>The app retrieves Merkle proof payloads. Full Solana program simulation can be added when an in-app validator flow is required.</p>
           </article>
         </div>
       </section>

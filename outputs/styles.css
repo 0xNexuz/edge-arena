@@ -774,6 +774,83 @@ figcaption {
   font-size: 0.95rem;
 }
 
+.stream-panel,
+.validation-panel {
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.validation-panel {
+  border-color: var(--line-light);
+  background: rgba(244, 241, 232, 0.06);
+}
+
+.stream-panel span,
+.validation-panel span {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.validation-panel span {
+  color: var(--lime);
+}
+
+.stream-panel strong,
+.validation-panel strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.validation-panel strong {
+  color: var(--paper);
+}
+
+.stream-panel p,
+.validation-panel p {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.validation-panel p {
+  color: rgba(244, 241, 232, 0.68);
+}
+
+.stream-grid,
+.validation-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.validation-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.stream-grid article,
+.validation-grid article {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.48);
+}
+
+.validation-grid article {
+  border-color: var(--line-light);
+  background: rgba(13, 14, 12, 0.2);
+}
+
 .preview {
   display: grid;
   grid-template-columns: minmax(280px, 0.74fr) minmax(0, 1.26fr);
@@ -1284,6 +1361,8 @@ figcaption {
   .endpoint-list,
   .demo-grid,
   .receipt-grid,
+  .stream-grid,
+  .validation-grid,
   .preview-stage {
     grid-template-columns: 1fr;
   }

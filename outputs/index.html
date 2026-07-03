@@ -263,6 +263,24 @@
               Waiting for the backend fixture response.
             </p>
           </div>
+          <div class="stream-panel" aria-label="Live SSE stream proxy">
+            <div>
+              <span>Live SSE proxy</span>
+              <strong id="stream-status">Waiting for fixture selection</strong>
+            </div>
+            <div class="stream-grid">
+              <article>
+                <span>Odds stream</span>
+                <strong id="odds-stream-count">0 events</strong>
+                <p id="odds-stream-copy">The backend stream proxy opens after a fixture is selected.</p>
+              </article>
+              <article>
+                <span>Scores stream</span>
+                <strong id="scores-stream-count">0 events</strong>
+                <p id="scores-stream-copy">The backend stream proxy opens after a fixture is selected.</p>
+              </article>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -352,6 +370,29 @@
                   <p id="receipt-history-status">Waiting for the first persisted backend receipt.</p>
                 </div>
                 <ul id="receipt-history-list"></ul>
+              </div>
+              <div class="validation-panel" aria-label="Merkle validation proof">
+                <div>
+                  <span>Merkle validation</span>
+                  <p id="validation-status">Proof checks run after the selected fixture returns backend evidence.</p>
+                </div>
+                <div class="validation-grid">
+                  <article>
+                    <span>Fixture proof</span>
+                    <strong id="fixture-proof-title">Pending</strong>
+                    <p id="fixture-proof-copy">Waiting for fixture evidence.</p>
+                  </article>
+                  <article>
+                    <span>Odds proof</span>
+                    <strong id="odds-proof-title">Pending</strong>
+                    <p id="odds-proof-copy">Waiting for an odds message ID.</p>
+                  </article>
+                  <article>
+                    <span>Score proof</span>
+                    <strong id="score-proof-title">Pending</strong>
+                    <p id="score-proof-copy">Waiting for score stat evidence.</p>
+                  </article>
+                </div>
               </div>
             </div>
           </div>

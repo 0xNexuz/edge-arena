@@ -26,10 +26,24 @@ const receiptAgents = document.querySelector("#receipt-agents");
 const receiptDecision = document.querySelector("#receipt-decision");
 const receiptHistoryStatus = document.querySelector("#receipt-history-status");
 const receiptHistoryList = document.querySelector("#receipt-history-list");
+const streamStatus = document.querySelector("#stream-status");
+const oddsStreamCount = document.querySelector("#odds-stream-count");
+const oddsStreamCopy = document.querySelector("#odds-stream-copy");
+const scoresStreamCount = document.querySelector("#scores-stream-count");
+const scoresStreamCopy = document.querySelector("#scores-stream-copy");
+const validationStatus = document.querySelector("#validation-status");
+const fixtureProofTitle = document.querySelector("#fixture-proof-title");
+const fixtureProofCopy = document.querySelector("#fixture-proof-copy");
+const oddsProofTitle = document.querySelector("#odds-proof-title");
+const oddsProofCopy = document.querySelector("#odds-proof-copy");
+const scoreProofTitle = document.querySelector("#score-proof-title");
+const scoreProofCopy = document.querySelector("#score-proof-copy");
 
 let activeFixture = null;
 let activeButton = null;
 let agentRefreshTimer = null;
+let streamSources = { odds: null, scores: null };
+let streamCounts = { odds: 0, scores: 0 };
 
 function setTxlineStatus(status, log, isLive = false) {
   if (txlineStatus) txlineStatus.textContent = status;
@@ -108,6 +122,135 @@ function marketEvidence(receipt) {
   const quoteBand = quoteBandText(receipt.feed?.quoteBand || receipt.decision?.evidence?.quoteBand);
 
   return `Odds records: ${receipt.feed.oddsCount}. Score records: ${receipt.feed.scoreCount}. ${quoteBand} ${odds} ${scores}`;
+}
+
+function proofLine(result) {
+  if (!result?.available) return result?.reason || "Proof is not available for the current evidence.";
+  const summary = result.summary || {};
+  const root = summary.root ? `Root ${summary.root}. ` : "";
+  const subTree = Number.isFinite(summary.subTreeProofNodes) ? `${summary.subTreeProofNodes} subtree nodes. ` : "";
+  const mainTree = Number.isFinite(summary.mainTreeProofNodes) ? `${summary.mainTreeProofNodes} main-tree nodes. ` : "";
+  const stat = Number.isFinite(summary.statProofNodes) ? `${summary.statProofNodes} stat nodes. ` : "";
+  return `${root}${subTree}${mainTree}${stat}`.trim() || "Proof returned by TxLINE.";
+}
+
+function closeStreams() {
+  Object.values(streamSources).forEach((source) => source?.close());
+  streamSources = { odds: null, scores: null };
+  streamCounts = { odds: 0, scores: 0 };
+}
+
+function updateStreamCard(type, title, copy) {
+  if (type === "odds") {
+    if (oddsStreamCount) oddsStreamCount.textContent = title;
+    if (oddsStreamCopy) oddsStreamCopy.textContent = copy;
+  }
+  if (type === "scores") {
+    if (scoresStreamCount) scoresStreamCount.textContent = title;
+    if (scoresStreamCopy) scoresStreamCopy.textContent = copy;
+  }
+}
+
+function startStream(type, fixtureId) {
+  if (!window.EventSource) {
+    updateStreamCard(type, "Unavailable", "This browser does not support EventSource.");
+    return;
+  }
+
+  streamSources[type]?.close();
+  streamCounts[type] = 0;
+  updateStreamCard(type, "Connecting", "Opening authenticated backend SSE proxy.");
+
+  const source = new EventSource(`/api/txline/stream?type=${type}&fixtureId=${fixtureId}`);
+  streamSources[type] = source;
+
+  source.addEventListener("open", () => {
+    updateStreamCard(type, "Connected", `Backend proxy is listening for ${type} updates on this fixture.`);
+    if (streamStatus) streamStatus.textContent = "Live streams connected through backend proxy";
+  });
+
+  source.addEventListener("message", (event) => {
+    streamCounts[type] += 1;
+    let payload = event.data;
+    try {
+      payload = JSON.parse(event.data);
+    } catch {
+      payload = { payload: event.data };
+    }
+    const sample = payload?.payload?.MessageId || payload?.payload?.Seq || payload?.upstreamEvent || "stream update";
+    updateStreamCard(type, `${streamCounts[type]} event${streamCounts[type] === 1 ? "" : "s"}`, `Latest ${type} event: ${sample}.`);
+  });
+
+  source.addEventListener("close", () => {
+    updateStreamCard(type, `${streamCounts[type]} event${streamCounts[type] === 1 ? "" : "s"}`, "Stream window ended; browser will reconnect if the tab stays open.");
+  });
+
+  source.onerror = () => {
+    updateStreamCard(type, `${streamCounts[type]} event${streamCounts[type] === 1 ? "" : "s"}`, "SSE proxy is reconnecting or waiting for TxLINE updates.");
+  };
+}
+
+function startStreams(fixtureId) {
+  closeStreams();
+  if (streamStatus) streamStatus.textContent = `Opening streams for fixture ${fixtureId}`;
+  startStream("odds", fixtureId);
+  startStream("scores", fixtureId);
+}
+
+function proofCard(kind, title, copy) {
+  const titleEl = kind === "fixture" ? fixtureProofTitle : kind === "odds" ? oddsProofTitle : scoreProofTitle;
+  const copyEl = kind === "fixture" ? fixtureProofCopy : kind === "odds" ? oddsProofCopy : scoreProofCopy;
+  if (titleEl) titleEl.textContent = title;
+  if (copyEl) copyEl.textContent = copy;
+}
+
+async function runProofChecks(receipt) {
+  if (validationStatus) validationStatus.textContent = "Requesting TxLINE Merkle proofs through the backend.";
+  proofCard("fixture", "Checking", "Fetching fixture batch proof.");
+  proofCard("odds", "Checking", "Looking for an odds message ID in the receipt evidence.");
+  proofCard("score", "Checking", "Looking for score stat evidence.");
+
+  const fixtureId = receipt.fixture?.fixtureId;
+  const fixtureProof = await apiGet(`/api/txline/proof?type=fixture&fixtureId=${fixtureId}`).catch((error) => ({
+    available: false,
+    reason: error.message,
+  }));
+  proofCard("fixture", fixtureProof.available ? "Proof returned" : "Unavailable", proofLine(fixtureProof));
+
+  const oddsSample = (receipt.feed?.oddsSample || []).find((item) => item.messageId && item.ts);
+  if (oddsSample) {
+    const params = new URLSearchParams({
+      type: "odds",
+      messageId: oddsSample.messageId,
+      ts: String(oddsSample.ts),
+    });
+    const oddsProof = await apiGet(`/api/txline/proof?${params}`).catch((error) => ({
+      available: false,
+      reason: error.message,
+    }));
+    proofCard("odds", oddsProof.available ? "Proof returned" : "Unavailable", proofLine(oddsProof));
+  } else {
+    proofCard("odds", "No odds message", "TxLINE did not return an odds message ID for this selected fixture yet.");
+  }
+
+  const scoreSample = (receipt.feed?.scoreSample || []).find((item) => item.seq && item.statKeys?.length);
+  if (scoreSample) {
+    const params = new URLSearchParams({
+      type: "score",
+      fixtureId: String(scoreSample.fixtureId || fixtureId),
+      seq: String(scoreSample.seq),
+      statKey: String(scoreSample.statKeys[0]),
+    });
+    const scoreProof = await apiGet(`/api/txline/proof?${params}`).catch((error) => ({
+      available: false,
+      reason: error.message,
+    }));
+    proofCard("score", scoreProof.available ? "Proof returned" : "Unavailable", proofLine(scoreProof));
+  } else {
+    proofCard("score", "No score stat", "The current score snapshot has no stat key to validate yet.");
+  }
+
+  if (validationStatus) validationStatus.textContent = "Merkle proof checks completed for the selected fixture evidence.";
 }
 
 function renderReceiptHistory(payload) {
@@ -214,6 +357,7 @@ async function selectFixture(fixture, button) {
   if (agentCopy) agentCopy.textContent = "Running SharpScout, MarketMaker, and RiskGuard on the backend.";
   if (riskTitle) riskTitle.textContent = "RiskGuard pending";
   if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
+  startStreams(fixture.FixtureId);
 
   await runAgent(fixture);
 
@@ -298,6 +442,7 @@ async function runAgent(fixture, options = {}) {
     txlineLog.textContent = `Backend receipt refreshed. ${oddsState}; ${scoresState}.`;
   }
 
+  runProofChecks(receipt);
   loadReceiptHistory();
 }
 

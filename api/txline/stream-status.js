@@ -15,8 +15,8 @@ async function getGuestJwt() {
 
 function streamPath(type, fixtureId) {
   if (!/^\d+$/.test(String(fixtureId))) return "";
-  if (type === "odds") return `/api/odds/stream?fixtureId=${fixtureId}`;
-  if (type === "scores") return `/api/scores/stream?fixtureId=${fixtureId}`;
+  if (type === "odds") return "/api/odds/stream";
+  if (type === "scores") return "/api/scores/stream";
   return "";
 }
 

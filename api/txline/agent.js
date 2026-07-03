@@ -55,6 +55,8 @@ function latestTimestamp(records) {
 
 function summarizeOdds(odds) {
   return odds.slice(0, 3).map((item) => ({
+    fixtureId: item.FixtureId || item.fixtureId || null,
+    messageId: item.MessageId || item.messageId || null,
     bookmaker: item.Bookmaker || item.bookmaker || "unknown",
     market: item.SuperOddsType || item.superOddsType || item.MarketPeriod || item.marketPeriod || "market",
     priceNames: item.PriceNames || item.priceNames || [],
@@ -91,10 +93,12 @@ function computeQuoteBand(odds) {
 
 function summarizeScores(scores) {
   return scores.slice(0, 3).map((item) => ({
+    seq: item.Seq || item.seq || null,
     period: item.Period || item.period || item.PeriodName || item.periodName || "match",
     ts: item.Ts || item.ts || null,
     fixtureId: item.FixtureId || item.fixtureId || null,
     state: item.GameState || item.gameState || item.Status || item.status || "score-event",
+    statKeys: item.Stats && typeof item.Stats === "object" ? Object.keys(item.Stats) : [],
   }));
 }
 

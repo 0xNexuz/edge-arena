@@ -40,6 +40,10 @@ GET  /api/txline/snapshot?type=odds&fixtureId={fixtureId}
 GET  /api/txline/snapshot?type=scores&fixtureId={fixtureId}
 GET  /api/txline/agent?fixtureId={fixtureId}
 GET  /api/txline/stream-status?type=odds|scores&fixtureId={fixtureId}
+GET  /api/txline/stream?type=odds|scores&fixtureId={fixtureId}
+GET  /api/txline/proof?type=fixture&fixtureId={fixtureId}
+GET  /api/txline/proof?type=odds&messageId={messageId}&ts={ts}
+GET  /api/txline/proof?type=score&fixtureId={fixtureId}&seq={seq}&statKey={statKey}
 GET  /api/receipts?limit={limit}
 ```
 
@@ -59,7 +63,9 @@ The agent endpoint runs deterministic backend logic:
 - `RiskGuard` blocks action when odds, scores, or kickoff readiness are insufficient.
 - The response includes a professional decision summary, reasons, evidence counts, quote-band data, and receipt ID.
 - When `DATABASE_URL` is configured, every backend receipt is persisted and the UI shows the latest receipt history.
-- `stream-status` checks whether TxLINE SSE endpoints are reachable for the selected fixture without exposing credentials.
+- `stream-status` checks whether TxLINE SSE endpoints are reachable without exposing credentials.
+- `stream` proxies TxLINE odds/scores Server-Sent Events through the backend and filters events for the selected fixture.
+- `proof` retrieves TxLINE Merkle validation payloads for fixtures, odds messages, and score stats when the selected evidence includes the required IDs.
 
 ## Running Locally
 
@@ -121,18 +127,20 @@ The build demonstrates:
 - Odds and scores snapshot checks per selected fixture.
 - MarketMaker quote-band computation from actual odds price points when available.
 - Persistent receipt history through Neon/Postgres when `DATABASE_URL` is configured.
+- Backend-proxied live SSE status and EventSource streams for odds and scores.
+- TxLINE Merkle proof retrieval for fixture, odds, and score-stat evidence.
 - Clear live/backend state labeling.
 - No false claim that empty odds/scores are live market movement.
 
 ## Known Limits
 
 - The main page uses backend API routes for token and database handling.
-- Browser `EventSource` cannot send custom `Authorization` and `X-Api-Token` headers directly, so TxLINE SSE streams should be proxied server-side for production.
-- The current build fetches snapshots, not long-running live streams.
+- Long-running SSE connections are proxied through serverless functions and may reconnect periodically.
+- Score-stat Merkle proof checks require a score event with a populated stat key; scheduled fixtures often have no stat key yet.
+- Full on-chain program execution is not performed in the browser; the app retrieves the Merkle proof payloads needed for validation.
 - The token helper may display a token during activation. Use it only locally.
 
 ## Production Next Steps
 
-1. Proxy `/api/odds/stream` and `/api/scores/stream` as server-sent events.
-2. Add Merkle proof/on-chain validation views for fixtures, odds, and scores.
-3. Add tests for fixture parsing, empty odds/scores states, database failures, and token failure states.
+1. Add read-only Solana program simulation for proof payloads where TxLINE IDL coverage is available.
+2. Add tests for fixture parsing, SSE reconnects, proof unavailable states, database failures, and token failure states.
