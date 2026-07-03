@@ -2,6 +2,8 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { listReceipts, saveReceipt } = require("./api/_lib/receipts");
+const { evaluateStrategies } = require("./api/_lib/strategy");
+const { validateProofPayload } = require("./api/_lib/proof-validation");
 
 const root = __dirname;
 const outputs = path.join(root, "outputs");
@@ -175,6 +177,13 @@ function analyzeFixture(fixture, odds, scores) {
           : `Quote blocked because ${reasons.join(" ")}`,
       },
     },
+    strategies: evaluateStrategies({
+      quoteBand,
+      oddsCount,
+      scoreCount,
+      minutesToKickoff,
+      allowed: action === "QUOTE_READY",
+    }),
     decision: {
       action,
       allowed: action === "QUOTE_READY",
@@ -489,11 +498,13 @@ async function proofRequest(query) {
   try {
     const jwt = await getGuestJwt();
     const proof = await txlineRaw(pathname, jwt, process.env.TXLINE_API_TOKEN);
+    const validation = validateProofPayload(query.get("type"), proof);
     return json(200, {
       data: {
         available: true,
         endpoint: pathname,
         summary: proofSummary(query.get("type"), proof),
+        validation,
         proof,
       },
     });

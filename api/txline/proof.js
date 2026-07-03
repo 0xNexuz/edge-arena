@@ -1,4 +1,5 @@
 const TXLINE_ORIGIN = "https://txline.txodds.com";
+const { validateProofPayload } = require("../_lib/proof-validation");
 
 async function getGuestJwt() {
   const response = await fetch(`${TXLINE_ORIGIN}/auth/guest/start`, {
@@ -115,11 +116,13 @@ module.exports = async function handler(req, res) {
 
   try {
     const proof = await txline(path, apiToken);
+    const validation = validateProofPayload(req.query.type, proof);
     res.status(200).json({
       data: {
         available: true,
         endpoint: path,
         summary: proofSummary(req.query.type, proof),
+        validation,
         proof,
       },
     });

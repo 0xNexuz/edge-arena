@@ -1086,6 +1086,70 @@ figcaption {
   text-transform: none;
 }
 
+.strategy-board {
+  margin-top: 16px;
+  border: 1px solid var(--line-light);
+  border-radius: 22px;
+  padding: 16px;
+  background: rgba(244, 241, 232, 0.06);
+}
+
+.strategy-board span {
+  color: var(--lime);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.strategy-board p {
+  margin-top: 8px;
+  color: rgba(244, 241, 232, 0.68);
+}
+
+.strategy-board ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+  counter-reset: strategies;
+}
+
+.strategy-board li {
+  counter-increment: strategies;
+  position: relative;
+  min-height: 116px;
+  border: 1px solid var(--line-light);
+  border-radius: 16px;
+  padding: 14px;
+  background: rgba(13, 14, 12, 0.24);
+}
+
+.strategy-board li::before {
+  content: counter(strategies);
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.strategy-board strong {
+  display: block;
+  margin-top: 12px;
+  color: var(--paper);
+}
+
+.strategy-board small {
+  display: block;
+  margin-top: 8px;
+  color: rgba(244, 241, 232, 0.58);
+  line-height: 1.4;
+}
+
 .receipt-panel {
   margin-top: 16px;
   border: 1px solid var(--line-light);

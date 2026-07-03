@@ -15,6 +15,8 @@ const simpleAgentCopy = document.querySelector("#simple-agent-copy");
 const simpleData = document.querySelector("#simple-data");
 const simplePrice = document.querySelector("#simple-price");
 const simpleProof = document.querySelector("#simple-proof");
+const strategyStatus = document.querySelector("#strategy-status");
+const strategyList = document.querySelector("#strategy-list");
 const heroFixtureLabel = document.querySelector("#hero-fixture-label");
 const heroAgentState = document.querySelector("#hero-agent-state");
 const heroReceipt = document.querySelector("#hero-receipt");
@@ -176,11 +178,32 @@ function marketEvidence(receipt) {
 function proofLine(result) {
   if (!result?.available) return result?.reason || "Proof is not available for the current evidence.";
   const summary = result.summary || {};
+  const checked = result.validation?.merklePathShapeValid ? "Local proof structure checked. " : "";
+  const chain = result.validation?.onChainRootComparison === "not_performed" ? "Solana root comparison not run in-browser. " : "";
   const root = summary.root ? `Root ${summary.root}. ` : "";
   const subTree = Number.isFinite(summary.subTreeProofNodes) ? `${summary.subTreeProofNodes} subtree nodes. ` : "";
   const mainTree = Number.isFinite(summary.mainTreeProofNodes) ? `${summary.mainTreeProofNodes} main-tree nodes. ` : "";
   const stat = Number.isFinite(summary.statProofNodes) ? `${summary.statProofNodes} stat nodes. ` : "";
-  return `${root}${subTree}${mainTree}${stat}`.trim() || "Proof returned by TxLINE.";
+  return `${checked}${chain}${root}${subTree}${mainTree}${stat}`.trim() || "Proof returned by TxLINE.";
+}
+
+function renderStrategies(strategies) {
+  if (!strategyStatus || !strategyList) return;
+  const list = Array.isArray(strategies) ? strategies : [];
+
+  if (!list.length) {
+    strategyStatus.textContent = "No strategy scores returned for this match.";
+    return;
+  }
+
+  strategyStatus.textContent = "Strategies are ranked by data quality, price range, timing, and RiskGuard status.";
+  strategyList.innerHTML = list.map((strategy) => `
+    <li>
+      <strong>${escapeHtml(strategy.name)}</strong>
+      <span>${escapeHtml(strategy.score)}/100 - ${escapeHtml(strategy.action)}</span>
+      <small>${escapeHtml(strategy.risk)} risk. ${escapeHtml(strategy.style)}</small>
+    </li>
+  `).join("");
 }
 
 function closeStreams() {
@@ -382,7 +405,9 @@ function renderFixtures(fixtures) {
     button.className = `match-option${index === 0 ? " active" : ""}`;
     button.type = "button";
     button.dataset.fixtureId = fixture.FixtureId;
-    button.textContent = fixtureLabel(fixture);
+    const odds = fixture._edge?.oddsCount || 0;
+    const scores = fixture._edge?.scoreCount || 0;
+    button.textContent = odds || scores ? `${fixtureLabel(fixture)} · odds ${odds} · scores ${scores}` : fixtureLabel(fixture);
     button.addEventListener("click", () => selectFixture(fixture, button));
     matchPicker.append(button);
   });
@@ -390,6 +415,33 @@ function renderFixtures(fixtures) {
   if (fixtures[0]) {
     selectFixture(fixtures[0], matchPicker.querySelector(".match-option"));
   }
+}
+
+async function rankFixtures(fixtures) {
+  const candidates = fixtures.slice(0, 16);
+  const ranked = await Promise.all(candidates.map(async (fixture) => {
+    const [odds, scores] = await Promise.all([
+      apiGet(`/api/txline/snapshot?type=odds&fixtureId=${fixture.FixtureId}`).catch(() => []),
+      apiGet(`/api/txline/snapshot?type=scores&fixtureId=${fixture.FixtureId}`).catch(() => []),
+    ]);
+    return {
+      ...fixture,
+      _edge: {
+        oddsCount: Array.isArray(odds) ? odds.length : 0,
+        scoreCount: Array.isArray(scores) ? scores.length : 0,
+        proofReady: Array.isArray(odds) && odds.some((item) => item.MessageId && item.Ts),
+      },
+    };
+  }));
+
+  ranked.sort((a, b) => {
+    const aScore = (a._edge.proofReady ? 100 : 0) + (a._edge.oddsCount * 4) + (a._edge.scoreCount * 2);
+    const bScore = (b._edge.proofReady ? 100 : 0) + (b._edge.oddsCount * 4) + (b._edge.scoreCount * 2);
+    return bScore - aScore;
+  });
+
+  const rankedIds = new Set(ranked.map((fixture) => fixture.FixtureId));
+  return [...ranked, ...fixtures.slice(16).filter((fixture) => !rankedIds.has(fixture.FixtureId))];
 }
 
 async function selectFixture(fixture, button) {
@@ -408,6 +460,7 @@ async function selectFixture(fixture, button) {
   if (agentCopy) agentCopy.textContent = "Running SharpScout, MarketMaker, and RiskGuard on the backend.";
   if (riskTitle) riskTitle.textContent = "RiskGuard pending";
   if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
+  if (strategyStatus) strategyStatus.textContent = "Ranking strategies for this match.";
   if (simpleAgentTitle) simpleAgentTitle.textContent = "Checking this match";
   if (simpleAgentCopy) simpleAgentCopy.textContent = "EdgeArena is checking whether the agent has enough real data to make a safe decision.";
   if (simpleData) simpleData.textContent = "Checking";
@@ -487,6 +540,7 @@ async function runAgent(fixture, options = {}) {
   if (proofAction) proofAction.textContent = actionText;
   if (proofReceipt) proofReceipt.textContent = "yes";
   updateSimpleSummary(receipt);
+  renderStrategies(receipt.strategies);
 
   const [oddsStream, scoresStream] = await Promise.all([
     apiGet(`/api/txline/stream-status?type=odds&fixtureId=${fixture.FixtureId}`).catch((error) => ({ reachable: false, reason: error.message })),
@@ -515,17 +569,19 @@ async function loadFixtures() {
       return;
     }
 
-    renderFixtures(fixtures);
+    setTxlineStatus("Ranking strongest demo matches", "Checking the first covered fixtures for odds and score evidence.", true);
+    const rankedFixtures = await rankFixtures(fixtures);
+    renderFixtures(rankedFixtures);
     if (heroFixtureCount) heroFixtureCount.textContent = String(fixtures.length);
     if (proofFixtures) proofFixtures.textContent = String(fixtures.length);
     setTxlineStatus(
       "TxLINE fixtures connected",
-      `${fixtures.length} fixtures loaded through the backend proxy.`,
+      `${fixtures.length} fixtures loaded. Best demo candidates are shown first.`,
       true
     );
 
     if (txlineProof) {
-      txlineProof.textContent = `${fixtures.length} fixture records loaded from TxLINE. First fixture: ${fixtureLabel(fixtures[0])}, fixtureId ${fixtures[0].FixtureId}.`;
+      txlineProof.textContent = `${fixtures.length} fixture records loaded from TxLINE. First ranked fixture: ${fixtureLabel(rankedFixtures[0])}, fixtureId ${rankedFixtures[0].FixtureId}.`;
     }
   } catch (error) {
     setTxlineStatus("Backend not connected", error.message, false);

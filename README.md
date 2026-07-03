@@ -66,6 +66,7 @@ The agent endpoint runs deterministic backend logic:
 - `stream-status` checks whether TxLINE SSE endpoints are reachable without exposing credentials.
 - `stream` proxies TxLINE odds/scores Server-Sent Events through the backend and filters events for the selected fixture.
 - `proof` retrieves TxLINE Merkle validation payloads for fixtures, odds messages, and score stats when the selected evidence includes the required IDs.
+- Proof responses include local payload checks for root shape and Merkle path node structure. Full Solana root comparison remains explicit when program simulation inputs are unavailable.
 
 ## Running Locally
 
@@ -128,7 +129,9 @@ The build demonstrates:
 - MarketMaker quote-band computation from actual odds price points when available.
 - Persistent receipt history through Neon/Postgres when `DATABASE_URL` is configured.
 - Backend-proxied live SSE status and EventSource streams for odds and scores.
-- TxLINE Merkle proof retrieval for fixture, odds, and score-stat evidence.
+- TxLINE Merkle proof retrieval plus local proof-payload integrity checks for fixture, odds, and score-stat evidence.
+- Strategy leaderboard that ranks Cautious, Balanced, and Aggressive market-making approaches.
+- Demo fixture ranking that prioritizes matches with odds, scores, and proof-ready odds messages.
 - Clear live/backend state labeling.
 - No false claim that empty odds/scores are live market movement.
 
@@ -137,10 +140,10 @@ The build demonstrates:
 - The main page uses backend API routes for token and database handling.
 - Long-running SSE connections are proxied through serverless functions and may reconnect periodically.
 - Score-stat Merkle proof checks require a score event with a populated stat key; scheduled fixtures often have no stat key yet.
-- Full on-chain program execution is not performed in the browser; the app retrieves the Merkle proof payloads needed for validation.
+- Full on-chain program execution is not performed in the browser; the app retrieves and structurally validates Merkle proof payloads, then reports when Solana root comparison is not performed.
 - The token helper may display a token during activation. Use it only locally.
 
 ## Production Next Steps
 
-1. Add read-only Solana program simulation for proof payloads where TxLINE IDL coverage is available.
-2. Add tests for fixture parsing, SSE reconnects, proof unavailable states, database failures, and token failure states.
+1. Add read-only Solana program simulation for proof payloads where TxLINE IDL/root-account coverage is available.
+2. Add browser-level tests for SSE reconnects, proof unavailable states, database failures, and token failure states.

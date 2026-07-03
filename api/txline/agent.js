@@ -1,5 +1,6 @@
 const TXLINE_ORIGIN = "https://txline.txodds.com";
 const { saveReceipt } = require("../_lib/receipts");
+const { evaluateStrategies } = require("../_lib/strategy");
 
 async function getGuestJwt() {
   const response = await fetch(`${TXLINE_ORIGIN}/auth/guest/start`, {
@@ -167,6 +168,13 @@ function analyzeFixture(fixture, odds, scores) {
           : `Quote blocked because ${reasons.join(" ")}`,
       },
     },
+    strategies: evaluateStrategies({
+      quoteBand,
+      oddsCount,
+      scoreCount,
+      minutesToKickoff,
+      allowed: action === "QUOTE_READY",
+    }),
     decision: {
       action,
       allowed: action === "QUOTE_READY",
