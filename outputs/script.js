@@ -10,6 +10,11 @@ const agentTitle = document.querySelector("#agent-title");
 const agentCopy = document.querySelector("#agent-copy");
 const riskTitle = document.querySelector("#risk-title");
 const riskCopy = document.querySelector("#risk-copy");
+const simpleAgentTitle = document.querySelector("#simple-agent-title");
+const simpleAgentCopy = document.querySelector("#simple-agent-copy");
+const simpleData = document.querySelector("#simple-data");
+const simplePrice = document.querySelector("#simple-price");
+const simpleProof = document.querySelector("#simple-proof");
 const heroFixtureLabel = document.querySelector("#hero-fixture-label");
 const heroAgentState = document.querySelector("#hero-agent-state");
 const heroReceipt = document.querySelector("#hero-receipt");
@@ -99,6 +104,50 @@ function actionLabel(action) {
 function quoteBandText(quoteBand) {
   if (!quoteBand) return "No quote band was computed because TxLINE did not return odds price points.";
   return `Quote band ${quoteBand.bestBid}-${quoteBand.bestAsk}, midpoint ${quoteBand.mid}, spread ${quoteBand.spread}, from ${quoteBand.sampleSize} TxLINE price points.`;
+}
+
+function simpleDecision(receipt) {
+  const oddsCount = receipt.feed?.oddsCount || 0;
+  const scoreCount = receipt.feed?.scoreCount || 0;
+  const quoteBand = receipt.feed?.quoteBand || receipt.decision?.evidence?.quoteBand;
+  const action = receipt.decision?.action;
+
+  if (action === "QUOTE_READY") {
+    return {
+      title: "The agent can act",
+      copy: "Real market data and match-state data are available, so EdgeArena has enough evidence to let the agent quote.",
+      data: "Ready",
+      price: quoteBand ? `${quoteBand.bestBid}-${quoteBand.bestAsk}` : "Ready",
+    };
+  }
+
+  if (!oddsCount) {
+    return {
+      title: "The agent should wait",
+      copy: "TxLINE covers this match, but no market prices are available yet. EdgeArena blocks the agent instead of letting it guess.",
+      data: scoreCount ? "Partial" : "Missing",
+      price: "No price yet",
+    };
+  }
+
+  return {
+    title: "The agent found prices, but cannot act yet",
+    copy: "The agent can estimate a price range, but RiskGuard is still blocking action because a required condition is missing.",
+    data: scoreCount ? "Ready" : "Partial",
+    price: quoteBand ? `${quoteBand.bestBid}-${quoteBand.bestAsk}` : "No range",
+  };
+}
+
+function updateSimpleSummary(receipt) {
+  const summary = simpleDecision(receipt);
+  if (simpleAgentTitle) simpleAgentTitle.textContent = summary.title;
+  if (simpleAgentCopy) simpleAgentCopy.textContent = summary.copy;
+  if (simpleData) simpleData.textContent = summary.data;
+  if (simplePrice) simplePrice.textContent = summary.price;
+}
+
+function setSimpleProof(status) {
+  if (simpleProof) simpleProof.textContent = status;
 }
 
 function escapeHtml(value) {
@@ -206,6 +255,7 @@ function proofCard(kind, title, copy) {
 
 async function runProofChecks(receipt) {
   if (validationStatus) validationStatus.textContent = "Requesting TxLINE Merkle proofs through the backend.";
+  setSimpleProof("Checking");
   proofCard("fixture", "Checking", "Fetching fixture batch proof.");
   proofCard("odds", "Checking", "Looking for an odds message ID in the receipt evidence.");
   proofCard("score", "Checking", "Looking for score stat evidence.");
@@ -216,6 +266,7 @@ async function runProofChecks(receipt) {
     reason: error.message,
   }));
   proofCard("fixture", fixtureProof.available ? "Proof returned" : "Unavailable", proofLine(fixtureProof));
+  setSimpleProof(fixtureProof.available ? "Verified" : "Unavailable");
 
   const oddsSample = (receipt.feed?.oddsSample || []).find((item) => item.messageId && item.ts);
   if (oddsSample) {
@@ -357,6 +408,11 @@ async function selectFixture(fixture, button) {
   if (agentCopy) agentCopy.textContent = "Running SharpScout, MarketMaker, and RiskGuard on the backend.";
   if (riskTitle) riskTitle.textContent = "RiskGuard pending";
   if (riskCopy) riskCopy.textContent = "Waiting for the decision receipt.";
+  if (simpleAgentTitle) simpleAgentTitle.textContent = "Checking this match";
+  if (simpleAgentCopy) simpleAgentCopy.textContent = "EdgeArena is checking whether the agent has enough real data to make a safe decision.";
+  if (simpleData) simpleData.textContent = "Checking";
+  if (simplePrice) simplePrice.textContent = "Checking";
+  setSimpleProof("Checking");
   startStreams(fixture.FixtureId);
 
   await runAgent(fixture);
@@ -430,6 +486,7 @@ async function runAgent(fixture, options = {}) {
   if (heroAction) heroAction.textContent = actionText;
   if (proofAction) proofAction.textContent = actionText;
   if (proofReceipt) proofReceipt.textContent = "yes";
+  updateSimpleSummary(receipt);
 
   const [oddsStream, scoresStream] = await Promise.all([
     apiGet(`/api/txline/stream-status?type=odds&fixtureId=${fixture.FixtureId}`).catch((error) => ({ reachable: false, reason: error.message })),

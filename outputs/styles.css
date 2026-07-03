@@ -1026,6 +1026,66 @@ figcaption {
   font-size: 0.94rem;
 }
 
+.agent-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.72fr);
+  gap: 14px;
+  margin-top: 16px;
+  border: 1px solid rgba(223, 255, 63, 0.34);
+  border-radius: 24px;
+  padding: 18px;
+  background: linear-gradient(135deg, rgba(223, 255, 63, 0.16), rgba(244, 241, 232, 0.07));
+}
+
+.agent-summary span {
+  color: var(--lime);
+  font-size: 0.76rem;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.agent-summary strong {
+  display: block;
+  margin-top: 8px;
+  color: var(--paper);
+  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+  line-height: 1.02;
+}
+
+.agent-summary p {
+  margin-top: 10px;
+  max-width: 56ch;
+  color: rgba(244, 241, 232, 0.76);
+  line-height: 1.5;
+}
+
+.agent-summary ul {
+  display: grid;
+  gap: 10px;
+}
+
+.agent-summary li {
+  min-height: 74px;
+  border: 1px solid var(--line-light);
+  border-radius: 16px;
+  padding: 12px;
+  background: rgba(13, 14, 12, 0.24);
+}
+
+.agent-summary li strong {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.agent-summary li span {
+  display: block;
+  margin-top: 8px;
+  color: rgba(244, 241, 232, 0.58);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .receipt-panel {
   margin-top: 16px;
   border: 1px solid var(--line-light);
@@ -1359,6 +1419,7 @@ figcaption {
 
   .checklist-grid,
   .endpoint-list,
+  .agent-summary,
   .demo-grid,
   .receipt-grid,
   .stream-grid,
